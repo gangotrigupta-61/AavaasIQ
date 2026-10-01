@@ -23,12 +23,12 @@ const categoryCards: Record<CategoryKey, { title: string; description: string; p
   Electrical: {
     title: "Certified Electricians",
     description: "Wiring, switch-board repairs, fan installations, and electrical safety inspections.",
-    priceFrom: "₹350 onwards",
+    priceFrom: "₹250 onwards",
   },
   "AC Service": {
     title: "AC Service & Repair Technicians",
     description: "Gas refilling, filter cleaning, cooling issues, and annual maintenance contracts.",
-    priceFrom: "₹800 onwards",
+    priceFrom: "₹600 onwards",
   },
   Painting: {
     title: "Professional Painting Services",

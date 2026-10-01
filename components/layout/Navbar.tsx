@@ -2,8 +2,8 @@
 
 import { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
-  Building2,
   Menu,
   X,
   ChevronDown,
@@ -134,14 +134,28 @@ export default function Navbar() {
     <header className="fixed top-0 left-0 right-0 z-50 bg-white dark:bg-[#0f141c] border-b border-neutral-200 dark:border-neutral-800 shadow-sm transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between h-16">
-          {/* Logo — decorative green dot cleanly removed */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center justify-center w-8 h-8 bg-primary-600 rounded-lg">
-              <Building2 className="w-5 h-5 text-white" strokeWidth={2} />
+          {/* Logo — complete AavaasIQ brand logo (house icon + wordmark, no separate text) */}
+          <Link
+            href="/"
+            className="flex items-center shrink-0"
+            aria-label="AavaasIQ — Smarter Societies. Better Living."
+          >
+            {/* Crop container: shows only the green brand-banner portion of Logo.png.
+                 Width/height sized to make the wordmark sharp and readable. */}
+            <div
+              className="relative overflow-hidden rounded-[4px]"
+              style={{ width: '152px', height: '39px' }}
+            >
+              <Image
+                src="/Logo.png"
+                alt="AavaasIQ — Smarter Societies. Better Living."
+                fill
+                sizes="152px"
+                className="object-cover"
+                style={{ objectPosition: 'center 44%' }}
+                priority
+              />
             </div>
-            <span className="font-bold text-lg text-neutral-900 dark:text-neutral-100 tracking-tight">
-              AavaasIQ
-            </span>
           </Link>
 
           {/* Desktop Nav Links */}
@@ -294,15 +308,9 @@ export default function Navbar() {
               <div className="flex items-center gap-2">
                 <Link
                   href="/login"
-                  className="px-4 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-200 rounded-lg hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+                  className="px-4 py-2 text-sm font-medium text-neutral-700 dark:text-neutral-300 border border-neutral-300 dark:border-neutral-600 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:border-neutral-400 dark:hover:border-neutral-500 transition-all duration-150"
                 >
                   Login
-                </Link>
-                <Link
-                  href="/signup"
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary-600 rounded-lg hover:bg-primary-700 active:bg-primary-800 shadow-2xs hover:shadow-xs active:scale-[0.98] transition-all duration-150"
-                >
-                  Get Started
                 </Link>
               </div>
             )}
