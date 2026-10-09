@@ -25,7 +25,7 @@ const footerLinks = {
 export default function Footer() {
   return (
     <footer className="w-full bg-neutral-900 dark:bg-[#07090e] text-neutral-400 border-t border-neutral-800 transition-colors">
-      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-14 sm:pt-12 sm:pb-12 md:py-14">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-10 sm:pt-12 sm:pb-12 md:py-14">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 md:gap-10">
           {/* Brand */}
           <div className="lg:col-span-1">

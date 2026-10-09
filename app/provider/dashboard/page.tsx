@@ -180,19 +180,6 @@ export default function ProviderDashboardPage() {
 
             {/* Right */}
             <div className="space-y-6">
-              <AssistantInsightCard
-                role="provider"
-                title="AavaasIQ Assistant"
-                insights={[
-                  newRequests.length > 0
-                    ? `You have ${newRequests.length} pending service request${newRequests.length > 1 ? 's' : ''} awaiting response.`
-                    : 'All service requests are up to date.',
-                  'Maintain high service ratings by completing jobs on scheduled time.',
-                  'Contact the society maintenance desk for complex pipeline or drainage queries.',
-                ]}
-                actionLabel="Ask AavaasIQ"
-              />
-
               {/* Earnings Summary */}
               <Card padding="md">
                 <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 mb-4">Earnings Summary</h3>
@@ -219,6 +206,20 @@ export default function ProviderDashboardPage() {
               </Card>
             </div>
           </div>
+
+          {/* Floating AavaasIQ Bot — fixed bottom-right */}
+          <AssistantInsightCard
+            role="provider"
+            title="AavaasIQ Assistant"
+            insights={[
+              newRequests.length > 0
+                ? `You have ${newRequests.length} pending service request${newRequests.length > 1 ? 's' : ''} awaiting response.`
+                : 'All service requests are up to date.',
+              'Maintain high service ratings by completing jobs on scheduled time.',
+              'Contact the society maintenance desk for complex pipeline or drainage queries.',
+            ]}
+            actionLabel="Ask AavaasIQ"
+          />
         </>
       )}
     </div>

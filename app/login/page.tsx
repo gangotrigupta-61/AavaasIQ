@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   Building2,
   Mail,
@@ -163,11 +164,21 @@ export default function LoginPage() {
         <div className="absolute -left-16 -bottom-16 w-64 h-64 bg-black/10 rounded-full blur-2xl pointer-events-none" />
 
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-3 relative z-10">
-          <div className="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center border border-white/20">
-            <Building2 className="text-white" size={22} />
+        <Link href="/" className="flex items-center relative z-10" aria-label="AavaasIQ">
+          <div
+            className="relative overflow-hidden rounded-[4px]"
+            style={{ width: '200px', height: '51px' }}
+          >
+            <Image
+              src="/Logo.png"
+              alt="AavaasIQ — Smarter Societies. Better Living."
+              fill
+              sizes="200px"
+              className="object-cover"
+              style={{ objectPosition: 'center 44%' }}
+              priority
+            />
           </div>
-          <span className="text-white text-2xl font-bold tracking-tight">AavaasIQ</span>
         </Link>
 
         {/* Hero text */}

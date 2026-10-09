@@ -13,7 +13,7 @@ export default function ContactPage() {
         <ContactSection />
 
         {/* Contextual Prev / Next Navigation */}
-        <section className="py-12 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]">
+        <section className="py-8 sm:py-10 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]">
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               href="/about"

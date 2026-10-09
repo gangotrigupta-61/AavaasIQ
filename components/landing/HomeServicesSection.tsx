@@ -58,7 +58,7 @@ export default function HomeServicesSection({ isResident = false }: HomeServices
   return (
     <section id="services" className="py-16 px-4 bg-neutral-50 dark:bg-[#0b0f17] scroll-mt-16 transition-colors">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-10">
+        <div className="mb-8">
           <p className="text-xs font-semibold text-green-600 dark:text-green-400 tracking-widest uppercase mb-3">
             Home Services
           </p>
@@ -71,7 +71,7 @@ export default function HomeServicesSection({ isResident = false }: HomeServices
         </div>
 
         {/* Category Pills */}
-        <div className="flex flex-wrap gap-2 mb-8">
+        <div className="flex flex-wrap gap-2 mb-6">
           {categories.map((cat) => (
             <button
               key={cat}

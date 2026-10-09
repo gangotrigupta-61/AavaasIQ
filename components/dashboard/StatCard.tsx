@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { cn } from '@/lib/utils';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
 
@@ -9,6 +10,7 @@ interface StatCardProps {
   trend?: { value: string; direction: 'up' | 'down' | 'neutral' };
   variant?: 'default' | 'warning' | 'success' | 'error';
   className?: string;
+  href?: string;
 }
 
 const variantConfig = {
@@ -38,6 +40,7 @@ export function StatCard({
   trend,
   variant = 'default',
   className,
+  href,
 }: StatCardProps) {
   const config = variantConfig[variant];
 
@@ -55,13 +58,8 @@ export function StatCard({
         ? 'text-red-600 dark:text-red-400'
         : 'text-neutral-400 dark:text-neutral-500';
 
-  return (
-    <div
-      className={cn(
-        'relative bg-white dark:bg-[#131924] rounded-xl border border-neutral-200 dark:border-[#222b3d] p-5 transition-colors shadow-xs',
-        className,
-      )}
-    >
+  const cardContent = (
+    <>
       {/* Icon */}
       <div
         className={cn(
@@ -92,6 +90,31 @@ export function StatCard({
           <span className="text-xs font-medium">{trend.value}</span>
         </div>
       )}
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        className={cn(
+          'relative block bg-white dark:bg-[#131924] rounded-xl border border-neutral-200 dark:border-[#222b3d] p-5 transition-all shadow-xs hover:shadow-md hover:border-primary-300 dark:hover:border-primary-700 hover:-translate-y-0.5 cursor-pointer',
+          className,
+        )}
+      >
+        {cardContent}
+      </Link>
+    );
+  }
+
+  return (
+    <div
+      className={cn(
+        'relative bg-white dark:bg-[#131924] rounded-xl border border-neutral-200 dark:border-[#222b3d] p-5 transition-colors shadow-xs',
+        className,
+      )}
+    >
+      {cardContent}
     </div>
   );
 }

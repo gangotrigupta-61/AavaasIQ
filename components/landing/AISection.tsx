@@ -50,20 +50,20 @@ const features: AIFeature[] = [
 
 export default function AISection() {
   return (
-    <section className="py-20 bg-white dark:bg-[#0b0f17] transition-colors">
+    <section className="py-14 sm:py-16 bg-white dark:bg-[#0b0f17] transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-14 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 items-center">
           {/* Left: content */}
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-4">
               <Sparkles className="w-3.5 h-3.5" />
               AavaasIQ Intelligence
             </div>
-            <h2 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50 leading-snug mb-4 tracking-tight">
+            <h2 className="text-3xl font-bold text-neutral-900 dark:text-neutral-50 leading-snug mb-3 tracking-tight">
               Not just software.{' '}
               <span className="text-primary-600 dark:text-primary-400">An intelligent community companion.</span>
             </h2>
-            <p className="text-neutral-600 dark:text-neutral-300 text-base leading-relaxed mb-6">
+            <p className="text-neutral-600 dark:text-neutral-300 text-base leading-relaxed mb-4">
               AavaasIQ works quietly in the background — learning patterns, surfacing insights, and helping every stakeholder make better decisions without the complexity.
             </p>
             <p className="text-sm text-neutral-500 dark:text-neutral-400 leading-relaxed">
@@ -71,19 +71,19 @@ export default function AISection() {
             </p>
             <Link
               href="/signup"
-              className="mt-8 min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 active:scale-[0.98] transition-colors transition-transform duration-150"
+              className="mt-6 min-h-[44px] inline-flex items-center gap-2 text-sm font-semibold text-primary-600 dark:text-primary-400 hover:text-primary-700 dark:hover:text-primary-300 active:scale-[0.98] transition-colors transition-transform duration-150"
             >
               Experience it yourself →
             </Link>
           </div>
 
           {/* Right: feature list card */}
-          <div className="bg-primary-50/70 dark:bg-[#131924] border border-primary-100 dark:border-[#222b3d] rounded-2xl p-7 shadow-sm">
+          <div className="bg-primary-50/70 dark:bg-[#131924] border border-primary-100 dark:border-[#222b3d] rounded-2xl p-5 shadow-sm">
             <div className="flex items-center gap-2 mb-6">
               <Sparkles className="w-4 h-4 text-primary-600 dark:text-primary-400" />
               <span className="text-sm font-semibold text-primary-800 dark:text-primary-200">AavaasIQ Intelligence</span>
             </div>
-            <ul className="space-y-4">
+            <ul className="space-y-3">
               {features.map((f) => {
                 const Icon = f.icon;
                 return (

@@ -3,12 +3,12 @@ import { Check } from 'lucide-react';
 
 export default function CTASection() {
   return (
-    <section className="py-20 bg-primary-600">
+    <section className="py-14 sm:py-16 bg-primary-600">
       <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
         <h2 className="text-3xl font-bold text-white mb-4 tracking-tight">
           Ready to make your society smarter?
         </h2>
-        <p className="text-primary-100 text-base mb-10 leading-relaxed max-w-xl mx-auto">
+        <p className="text-primary-100 text-base mb-6 leading-relaxed max-w-xl mx-auto">
           Join thousands of residents who have already upgraded to smarter, more connected community living.
         </p>
 

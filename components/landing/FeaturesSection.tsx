@@ -71,7 +71,7 @@ export default function FeaturesSection() {
   return (
     <section id="features" className="py-16 px-4 bg-white dark:bg-[#0b0f17] transition-colors">
       <div className="max-w-7xl mx-auto">
-        <div className="text-center mb-12">
+        <div className="text-center mb-8">
           <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-3">
             Platform Features
           </p>

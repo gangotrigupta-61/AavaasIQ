@@ -105,7 +105,7 @@ export default function AboutPage() {
       <main className="pt-16 bg-white dark:bg-[#0b0f17] min-h-screen transition-colors">
 
         {/* ── Hero ─────────────────────────────────────────────────── */}
-        <section className="py-16 sm:py-20 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
+        <section className="py-10 sm:py-12 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
           <div className="max-w-3xl mx-auto">
             <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-3">
               About AavaasIQ
@@ -121,7 +121,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── What is AavaasIQ — Split layout ────────────────────────── */}
-        <section className="py-14 sm:py-16 px-4">
+        <section className="py-10 sm:py-12 px-4">
           <div className="max-w-5xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-10 items-start">
 
             {/* Left: Explanation */}
@@ -181,7 +181,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── What AavaasIQ Brings Together — Bento grid ────────────── */}
-        <section className="py-12 sm:py-14 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]/60">
+        <section className="py-10 sm:py-12 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]/60">
           <div className="max-w-5xl mx-auto">
             <div className="mb-8">
               <p className="text-xs font-semibold text-neutral-400 dark:text-neutral-500 tracking-widest uppercase mb-2">
@@ -213,7 +213,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Our Principles — Interactive list ─────────────────────── */}
-        <section className="py-12 sm:py-14 px-4 border-t border-neutral-100 dark:border-neutral-800">
+        <section className="py-10 sm:py-12 px-4 border-t border-neutral-100 dark:border-neutral-800">
           <div className="max-w-5xl mx-auto">
             <div className="mb-8">
               <p className="text-xs font-semibold text-neutral-400 dark:text-neutral-500 tracking-widest uppercase mb-2">
@@ -261,7 +261,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Privacy note ──────────────────────────────────────────── */}
-        <section className="py-10 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]">
+        <section className="py-8 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#0c121e]">
           <div className="max-w-3xl mx-auto">
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-5 sm:p-6 rounded-2xl border border-primary-200/60 dark:border-primary-800/40 bg-primary-50/40 dark:bg-primary-950/20">
               <div className="w-11 h-11 rounded-xl bg-primary-100 dark:bg-primary-950/60 text-primary-600 dark:text-primary-400 flex items-center justify-center shrink-0">
@@ -280,7 +280,7 @@ export default function AboutPage() {
         </section>
 
         {/* ── Prev / Next Navigation ─────────────────────────────────── */}
-        <section className="py-10 sm:py-12 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
+        <section className="py-8 sm:py-10 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               href="/services"

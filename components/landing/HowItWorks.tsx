@@ -18,10 +18,10 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section className="py-20 bg-neutral-50 dark:bg-[#0b0f17] transition-colors">
+    <section className="py-14 sm:py-16 bg-neutral-50 dark:bg-[#0b0f17] transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Header */}
-        <div className="text-center mb-14">
+        <div className="text-center mb-10">
           <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-3">
             Simple Onboarding
           </p>

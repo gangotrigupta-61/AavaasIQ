@@ -2,9 +2,9 @@ import { Shield, Users, Wrench } from 'lucide-react';
 
 export default function AboutSection() {
   return (
-    <section id="about" className="py-20 bg-white dark:bg-[#0b0f17] scroll-mt-16 border-t border-neutral-100 dark:border-neutral-800 transition-colors">
+    <section id="about" className="py-14 sm:py-16 bg-white dark:bg-[#0b0f17] scroll-mt-16 border-t border-neutral-100 dark:border-neutral-800 transition-colors">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mx-auto text-center mb-12">
+        <div className="max-w-2xl mx-auto text-center mb-8">
           <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-2">
             About AavaasIQ
           </p>

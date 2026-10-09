@@ -57,10 +57,10 @@ export default function ContactSection() {
   }
 
   return (
-    <section id="contact" className="py-24 bg-neutral-50 dark:bg-[#0b0f17] scroll-mt-16 border-t border-neutral-200 dark:border-neutral-800 transition-colors">
+    <section id="contact" className="py-14 sm:py-16 bg-neutral-50 dark:bg-[#0b0f17] scroll-mt-16 border-t border-neutral-200 dark:border-neutral-800 transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-16">
+        <div className="text-center max-w-3xl mx-auto mb-10">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 text-xs font-semibold uppercase tracking-wider mb-3">
             <MessageSquare className="w-3.5 h-3.5" />
             Get In Touch
@@ -74,7 +74,7 @@ export default function ContactSection() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Left: Direct Contact Information (5 cols) */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white dark:bg-[#131924] rounded-2xl p-6 sm:p-8 border border-neutral-200 dark:border-[#222b3d] shadow-sm space-y-6">

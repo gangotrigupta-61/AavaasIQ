@@ -23,7 +23,7 @@ const bottomItems: NavItem[] = [
 ];
 
 const PAGE_TITLES: Record<string, string> = {
-  '/resident/dashboard': 'Dashboard',
+  '/resident/dashboard': '',
   '/resident/visitors': 'Visitor Management',
   '/resident/deliveries': 'Deliveries',
   '/resident/complaints': 'My Complaints',
@@ -45,7 +45,7 @@ interface ResidentLayoutClientProps {
 export default function ResidentLayoutClient({ user, children }: ResidentLayoutClientProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const pathname = usePathname();
-  const title = PAGE_TITLES[pathname] ?? 'Resident Portal';
+  const title = PAGE_TITLES[pathname] ?? (pathname === '/resident/dashboard' ? '' : 'Resident Portal');
 
   const userName = user?.fullName || 'Resident';
   const userFlat = user?.flatDisplay || undefined;
@@ -72,7 +72,7 @@ export default function ResidentLayoutClient({ user, children }: ResidentLayoutC
           onMenuToggle={() => setMobileOpen(true)}
           userName={userName}
           userSubtitle={userSubtitle}
-          homeHref="/resident/dashboard"
+          homeHref={pathname === '/resident/dashboard' ? undefined : '/resident/dashboard'}
         />
         <main className="flex-1 p-4 sm:p-6">{children}</main>
       </div>

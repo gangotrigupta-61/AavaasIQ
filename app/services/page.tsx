@@ -76,7 +76,7 @@ export default async function ServicesPage() {
       <Navbar />
       <main className="pt-16 bg-white dark:bg-[#0b0f17] min-h-screen transition-colors">
         {/* Hero */}
-        <section className="py-20 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
+        <section className="py-12 sm:py-14 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
           <div className="max-w-3xl mx-auto">
             <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-3">Home Services</p>
             <h1 className="text-4xl sm:text-5xl font-bold text-neutral-900 dark:text-neutral-50 leading-tight tracking-tight">
@@ -94,10 +94,10 @@ export default async function ServicesPage() {
         </section>
 
         {/* Category grid */}
-        <section className="py-16 px-4">
+        <section className="py-12 px-4">
           <div className="max-w-6xl mx-auto">
-            <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-8">Service Categories</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-6">Service Categories</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {categories.map((cat) => {
                 const CatIcon = cat.icon;
                 return (
@@ -127,9 +127,9 @@ export default async function ServicesPage() {
         </section>
 
         {/* How booking works */}
-        <section className="py-16 px-4 bg-neutral-50 dark:bg-[#0c121e] border-t border-neutral-100 dark:border-neutral-800">
+        <section className="py-12 px-4 bg-neutral-50 dark:bg-[#0c121e] border-t border-neutral-100 dark:border-neutral-800">
           <div className="max-w-4xl mx-auto">
-            <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-8 text-center tracking-tight">How booking works</h2>
+            <h2 className="text-xl font-bold text-neutral-900 dark:text-neutral-100 mb-6 text-center tracking-tight">How booking works</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
               {[
                 { step: '1', title: 'Browse Category', desc: 'Open Home Services in your resident portal and select a service category.' },
@@ -148,7 +148,7 @@ export default async function ServicesPage() {
         </section>
 
         {/* CTA */}
-        <section className="py-16 px-4 border-t border-neutral-100 dark:border-neutral-800">
+        <section className="py-12 px-4 border-t border-neutral-100 dark:border-neutral-800">
           <div className="max-w-2xl mx-auto text-center">
             <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-3 tracking-tight">Ready to book?</h2>
             <p className="text-neutral-500 dark:text-neutral-400 mb-6 text-sm sm:text-base">
@@ -177,7 +177,7 @@ export default async function ServicesPage() {
         </section>
 
         {/* Contextual Prev / Next Navigation */}
-        <section className="py-12 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
+        <section className="py-8 sm:py-10 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               href="/roles"

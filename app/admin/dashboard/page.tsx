@@ -41,6 +41,7 @@ export default async function AdminDashboardPage() {
           subtitle={`${data?.activeResidents ?? 0} active profiles`}
           icon={<Users className="w-5 h-5 text-primary-600" />}
           variant="default"
+          href="/admin/residents"
         />
         <StatCard
           title="Open Complaints"
@@ -48,6 +49,7 @@ export default async function AdminDashboardPage() {
           subtitle={highPriority > 0 ? `${highPriority} high priority` : 'None urgent'}
           icon={<AlertCircle className="w-5 h-5 text-red-600" />}
           variant={openComplaints > 0 ? 'error' : 'default'}
+          href="/admin/complaints"
         />
         <StatCard
           title="Maintenance Collection"
@@ -55,6 +57,7 @@ export default async function AdminDashboardPage() {
           subtitle={`${collectionRate}% collected`}
           icon={<IndianRupee className="w-5 h-5 text-amber-600" />}
           variant="warning"
+          href="/admin/maintenance"
         />
         <StatCard
           title="Today's Visitors"
@@ -62,6 +65,7 @@ export default async function AdminDashboardPage() {
           subtitle={insideVisitors > 0 ? `${insideVisitors} currently inside` : 'None inside'}
           icon={<UserCheck className="w-5 h-5 text-green-600" />}
           variant="success"
+          href="/admin/visitors"
         />
       </div>
 
@@ -82,21 +86,6 @@ export default async function AdminDashboardPage() {
 
         {/* Right */}
         <div className="space-y-6">
-          <AssistantInsightCard
-            role="admin"
-            title="AavaasIQ Insights"
-            insights={[
-              openComplaints > 0
-                ? `${openComplaints} complaint${openComplaints > 1 ? 's are' : ' is'} currently open requiring committee resolution.`
-                : 'All complaints have been resolved.',
-              `Maintenance collection is standing at ${collectionRate}% for this cycle.`,
-              todayVisitors > 0
-                ? `${todayVisitors} visitor entry log${todayVisitors > 1 ? 's' : ''} verified at gate today.`
-                : 'Gate traffic is normal with 0 active alerts.',
-            ]}
-            actionLabel="Ask AavaasIQ"
-          />
-
           {/* Quick actions */}
           <Card padding="md">
             <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 mb-3">Quick Actions</h3>
@@ -120,6 +109,22 @@ export default async function AdminDashboardPage() {
           </Card>
         </div>
       </div>
+
+      {/* Floating AavaasIQ Bot — fixed bottom-right */}
+      <AssistantInsightCard
+        role="admin"
+        title="AavaasIQ Insights"
+        insights={[
+          openComplaints > 0
+            ? `${openComplaints} complaint${openComplaints > 1 ? 's are' : ' is'} currently open requiring committee resolution.`
+            : 'All complaints have been resolved.',
+          `Maintenance collection is standing at ${collectionRate}% for this cycle.`,
+          todayVisitors > 0
+            ? `${todayVisitors} visitor entry log${todayVisitors > 1 ? 's' : ''} verified at gate today.`
+            : 'Gate traffic is normal with 0 active alerts.',
+        ]}
+        actionLabel="Ask AavaasIQ"
+      />
     </div>
   );
 }

@@ -135,7 +135,7 @@ export default function FeaturesPage() {
       <Navbar />
       <main className="pt-16 bg-white dark:bg-[#0b0f17] min-h-screen transition-colors">
         {/* Hero */}
-        <section className="py-20 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
+        <section className="py-12 sm:py-14 px-4 text-center border-b border-neutral-100 dark:border-neutral-800">
           <div className="max-w-3xl mx-auto">
             <p className="text-xs font-semibold text-primary-600 dark:text-primary-400 tracking-widest uppercase mb-3">
               Platform Features
@@ -165,7 +165,7 @@ export default function FeaturesPage() {
         </section>
 
         {/* Feature cards — Horizontal row on desktop/tablet, stacked on mobile */}
-        <section className="py-16 px-4">
+        <section className="py-12 px-4">
           <div className="max-w-6xl mx-auto space-y-5">
             {features.map(({ icon: Icon, title, color, bg, desc, steps, points }) => (
               <div
@@ -226,7 +226,7 @@ export default function FeaturesPage() {
         </section>
 
         {/* CTA */}
-        <section className="py-16 px-4 bg-neutral-50 dark:bg-[#0c121e] border-t border-neutral-100 dark:border-neutral-800">
+        <section className="py-12 px-4 bg-neutral-50 dark:bg-[#0c121e] border-t border-neutral-100 dark:border-neutral-800">
           <div className="max-w-2xl mx-auto text-center">
             <h2 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 mb-3 tracking-tight">
               Ready to modernize your society?
@@ -245,7 +245,7 @@ export default function FeaturesPage() {
         </section>
 
         {/* Contextual Prev / Next Navigation */}
-        <section className="py-12 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
+        <section className="py-8 sm:py-10 px-4 border-t border-neutral-100 dark:border-neutral-800 bg-white dark:bg-[#0b0f17]">
           <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
             <Link
               href="/contact"
