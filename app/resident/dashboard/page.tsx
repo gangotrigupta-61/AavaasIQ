@@ -2,19 +2,20 @@ import Link from 'next/link';
 import { ActivityFeed } from '@/components/dashboard/ActivityFeed';
 import { AssistantInsightCard } from '@/components/dashboard/AssistantInsightCard';
 import ComplaintsList from '@/components/resident/ComplaintsList';
+import { ResidentWelcomeHeader } from '@/components/resident/VerificationBanner';
 import { Complaint, ActivityItem, Notice } from '@/lib/types';
+
 import {
   IndianRupee,
   AlertCircle,
-  Users,
-  Calendar,
   Plus,
-  Wrench,
   Briefcase,
   Bell,
   CreditCard,
   ShieldAlert,
   ChevronRight,
+  Users,
+  Calendar,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
 import { getInitials } from '@/lib/utils';
@@ -39,13 +40,25 @@ async function getResidentData() {
 
     if (!profile) return null;
 
-    // Fetch membership + society name in one join
-    const { data: membership } = await supabase
+    // Fetch membership + society name in one join (active first, fallback to latest)
+    const { data: activeMem } = await supabase
       .from('society_memberships')
-      .select('flat_number, block, status, societies(name)')
+      .select('flat_number, block, status, verified_at, societies(name)')
       .eq('user_id', user.id)
       .eq('status', 'active')
       .maybeSingle();
+
+    let membership = activeMem;
+    if (!membership) {
+      const { data: anyMem } = await supabase
+        .from('society_memberships')
+        .select('flat_number, block, status, verified_at, societies(name)')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      membership = anyMem;
+    }
 
     // Fetch active complaints count
     let activeComplaintsCount: number | null = null;
@@ -228,6 +241,7 @@ async function getResidentData() {
     } catch {}
 
     return {
+      userId:      user.id,
       fullName:    profile.full_name,
       flatDisplay: membership
         ? (membership.block ? `Flat ${membership.block}-${membership.flat_number}` : `Flat ${membership.flat_number}`)
@@ -246,6 +260,10 @@ async function getResidentData() {
       upcomingEventsCount,
       nextEventLabel,
       hasRealData: true,
+      verificationStatus:
+        membership?.verified_at ? ('verified' as const) :
+        (membership?.status === 'active' || membership?.status === 'pending') ? ('pending' as const) :
+        null,
     };
   } catch {
     return null;
@@ -275,7 +293,6 @@ export default async function ResidentDashboardPage() {
   const expectedVisitors = residentData?.expectedVisitorCount ?? 0;
   const upcomingEvents = residentData?.upcomingEventsCount ?? 0;
   const nextEventLabel = residentData?.nextEventLabel ?? 'No upcoming';
-
 
   // Action needed items
   const actionItems: Array<{ icon: React.ComponentType<{ className?: string }>; label: string; detail: string; href: string; actionLabel: string; variant: 'warning' | 'error' | 'info' }> = [];
@@ -310,20 +327,32 @@ export default async function ResidentDashboardPage() {
   return (
     <div className="space-y-4 max-w-7xl">
 
-      {/* ── Welcome Section ──────────────────────────────────────────── */}
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-full bg-primary-600 flex items-center justify-center shrink-0 shadow-sm">
-          <span className="text-white text-sm font-bold">{initials}</span>
+      {/* ── Welcome Section & Realtime Verification ─────────────────── */}
+      {residentData?.userId ? (
+        <ResidentWelcomeHeader
+          userId={residentData.userId}
+          initialStatus={residentData.verificationStatus ?? undefined}
+          firstName={firstName}
+          greeting={greeting}
+          greetingEmoji={greetingEmoji}
+          initials={initials}
+        />
+      ) : (
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-full bg-primary-600 flex items-center justify-center shrink-0 shadow-sm">
+            <span className="text-white text-sm font-bold">{initials}</span>
+          </div>
+          <div>
+            <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100 leading-tight">
+              {greeting}, {firstName} {greetingEmoji}
+            </h2>
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
+              Here&apos;s what&apos;s happening in your society today
+            </p>
+          </div>
         </div>
-        <div>
-          <h2 className="text-lg font-semibold text-neutral-900 dark:text-neutral-100 leading-tight">
-            {greeting}, {firstName} {greetingEmoji}
-          </h2>
-          <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">
-            Here&apos;s what&apos;s happening in your society today
-          </p>
-        </div>
-      </div>
+      )}
+
 
       {/* ── Action Needed + Quick Actions ────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
@@ -522,6 +551,7 @@ export default async function ResidentDashboardPage() {
           <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{nextEventLabel}</p>
         </Link>
       </div>
+
 
       {/* ── Lower Content Area ──────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-4">

@@ -24,6 +24,16 @@ function roleDestination(role: string | undefined): string {
 export interface AuthResult {
   error?: string;
   emailConfirmationRequired?: boolean;
+  /**
+   * For residents: signals that agreement upload is required before redirect.
+   * The client calls uploadResidentAgreement with this token, then calls
+   * completeResidentSignup to redirect.
+   */
+  requiresAgreementUpload?: boolean;
+  /** Short-lived access token for the newly created resident session. */
+  accessToken?: string;
+  /** Destination URL to redirect to after agreement upload. */
+  redirectTo?: string;
 }
 
 export async function loginAction(formData: FormData): Promise<AuthResult> {
@@ -122,6 +132,19 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
       };
     }
     if (authError.message?.toLowerCase().includes('already registered')) {
+      if (role === 'resident') {
+        const { data: signInData, error: signInErr } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (!signInErr && signInData?.session?.access_token) {
+          return {
+            requiresAgreementUpload: true,
+            accessToken: signInData.session.access_token,
+            redirectTo: roleDestination(role),
+          };
+        }
+      }
       return { error: 'An account with this email already exists. Please sign in.' };
     }
     if (authError.message?.toLowerCase().includes('password')) {
@@ -222,8 +245,22 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
     }
   }
 
+  // ── 5. For residents: pause and signal that agreement upload is needed ─────
+  // Return the session access token to the client so it can call
+  // uploadResidentAgreement() before we do the final redirect.
+  // The membership row has already been created by enroll_new_member above;
+  // uploadResidentAgreement will update it with status=pending + agreement_path.
+  if (role === 'resident' && authData.session?.access_token) {
+    return {
+      requiresAgreementUpload: true,
+      accessToken: authData.session.access_token,
+      redirectTo: roleDestination(role),
+    };
+  }
+
   redirect(roleDestination(role));
 }
+
 
 // ─── Logout ───────────────────────────────────────────────────────────────────
 

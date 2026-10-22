@@ -4,7 +4,6 @@ import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  Building2,
   Mail,
   Lock,
   Eye,
@@ -235,12 +234,22 @@ export default function LoginPage() {
           <div className="flex items-center justify-between pb-2">
             <div className="flex items-center gap-3">
               {/* Mobile-only logo */}
-              <div className="flex items-center gap-2 lg:hidden">
-                <Link href="/" className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center">
-                    <Building2 className="text-white" size={16} />
+              <div className="flex items-center lg:hidden">
+                <Link href="/" className="flex items-center shrink-0" aria-label="AavaasIQ">
+                  <div
+                    className="relative overflow-hidden rounded-[4px]"
+                    style={{ width: '144px', height: '37px' }}
+                  >
+                    <Image
+                      src="/Logo.png"
+                      alt="AavaasIQ"
+                      fill
+                      sizes="144px"
+                      className="object-cover"
+                      style={{ objectPosition: 'center 44%' }}
+                      priority
+                    />
                   </div>
-                  <span className="text-neutral-900 dark:text-neutral-100 text-lg font-bold">AavaasIQ</span>
                 </Link>
               </div>
               {/* Back to Home — always top-left */}

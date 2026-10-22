@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Building2 } from 'lucide-react';
+import Image from 'next/image';
 
 const footerLinks = {
   Product: [
@@ -29,11 +29,20 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 sm:gap-10 md:gap-10">
           {/* Brand */}
           <div className="lg:col-span-1">
-            <Link href="/" className="inline-flex items-center gap-2 mb-4">
-              <div className="w-8 h-8 bg-primary-600 rounded-lg flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 text-white" />
+            <Link href="/" className="inline-flex items-center shrink-0 mb-4" aria-label="AavaasIQ">
+              <div
+                className="relative overflow-hidden rounded-[4px]"
+                style={{ width: '152px', height: '39px' }}
+              >
+                <Image
+                  src="/Logo.png"
+                  alt="AavaasIQ — Smarter Societies. Better Living."
+                  fill
+                  sizes="152px"
+                  className="object-cover"
+                  style={{ objectPosition: 'center 44%' }}
+                />
               </div>
-              <span className="text-white font-bold text-lg tracking-tight">AavaasIQ</span>
             </Link>
             <p className="text-sm text-neutral-400 leading-relaxed">
               Smarter Societies. Better Living.

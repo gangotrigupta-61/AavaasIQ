@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { getSecurityDeliveries, createDelivery, updateDeliveryStatus } from '@/app/actions/deliveries';
+import { useSecurityDeliveriesRealtime } from '@/lib/realtime/useDeliveriesRealtime';
 import { Delivery } from '@/lib/types';
 import { Package, CheckCircle2, Clock, Plus } from 'lucide-react';
 
@@ -22,11 +23,20 @@ const defaultForm: FormState = { provider: '', block: '', flatNo: '', residentNa
 
 export default function SecurityDeliveriesPage() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
+  const [societyId, setSocietyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<FormState>(defaultForm);
   const [submitting, setSubmitting] = useState(false);
   const { showToast } = useToast();
+
+  const refresh = useCallback(async () => {
+    const res = await getSecurityDeliveries();
+    if (!res.error) {
+      setDeliveries(res.deliveries || []);
+      if (res.societyId) setSocietyId(res.societyId);
+    }
+  }, []);
 
   useEffect(() => {
     let mounted = true;
@@ -39,6 +49,7 @@ export default function SecurityDeliveriesPage() {
         setDeliveries([]);
       } else {
         setDeliveries(res.deliveries || []);
+        if (res.societyId) setSocietyId(res.societyId);
       }
       setLoading(false);
     }
@@ -46,12 +57,17 @@ export default function SecurityDeliveriesPage() {
     return () => { mounted = false; };
   }, [showToast]);
 
-  async function refresh() {
-    const res = await getSecurityDeliveries();
-    if (!res.error) {
-      setDeliveries(res.deliveries || []);
-    }
-  }
+  // Realtime subscription for resident and security deliveries
+  useSecurityDeliveriesRealtime({
+    societyId,
+    onInsert: (row) => {
+      showToast(`New delivery logged from ${row.courier_name || 'courier'}`, 'info');
+      refresh();
+    },
+    onUpdate: () => {
+      refresh();
+    },
+  });
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();

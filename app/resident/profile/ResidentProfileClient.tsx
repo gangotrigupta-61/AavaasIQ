@@ -1,9 +1,10 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ShieldCheck,
-  Building2,
   Phone,
   Mail,
   Car,
@@ -14,8 +15,13 @@ import {
   Calendar,
   CreditCard,
   UserCheck,
+  FileText,
+  ExternalLink,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/Toast';
+import { VerifiedBadge, PendingVerificationBadge } from '@/components/ui/VerifiedBadge';
+import { getMyAgreementUrl } from '@/app/actions/verification';
+import { createClient } from '@/lib/supabase/client';
 import { getInitials } from '@/lib/utils';
 import type { UserProfileData } from '@/app/actions/profile';
 
@@ -23,11 +29,68 @@ interface ResidentProfileClientProps {
   profile: UserProfileData | null;
 }
 
+
 export default function ResidentProfileClient({ profile }: ResidentProfileClientProps) {
   const { showToast } = useToast();
 
   function handleDownloadPass() {
     showToast('Digital Society Gate Pass downloaded to your device.', 'success');
+  }
+
+  const [loadingAgreement, setLoadingAgreement] = useState(false);
+  const [verificationStatus, setVerificationStatus] = useState<'pending' | 'verified' | null>(
+    profile?.verificationStatus ?? null,
+  );
+  const [agreementPath, setAgreementPath] = useState<string | null>(profile?.agreementPath ?? null);
+
+  useEffect(() => {
+    if (!profile?.id) return;
+    const supabase = createClient();
+    const channel = supabase
+      .channel(`profile_verification:${profile.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'society_memberships',
+          filter: `user_id=eq.${profile.id}`,
+        },
+        (payload) => {
+          const isVer = Boolean(payload.new?.verified_at);
+          setVerificationStatus(isVer ? 'verified' : 'pending');
+          if (payload.new?.agreement_path !== undefined) {
+            setAgreementPath(payload.new.agreement_path);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile?.id]);
+
+  async function handleViewMyAgreement() {
+    setLoadingAgreement(true);
+    try {
+      const res = await getMyAgreementUrl();
+      if (res.error) {
+        showToast(res.error, 'error');
+        return;
+      }
+      if (res.url) {
+        const link = document.createElement('a');
+        link.href = res.url;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } finally {
+      setLoadingAgreement(false);
+    }
   }
 
   const fullName = profile?.fullName || 'Not provided';
@@ -37,7 +100,8 @@ export default function ResidentProfileClient({ profile }: ResidentProfileClient
   const email = profile?.email || 'Not provided';
   const phone = profile?.phone || 'Not provided';
   const membershipStatus = profile?.membershipStatus === 'active' ? 'Active / Allowed' : 'Not available';
-  const isVerified = profile?.membershipStatus === 'active';
+  const isVerified = verificationStatus === 'verified';
+  const isPending  = verificationStatus === 'pending';
   const memberSince = profile?.memberSince || 'Not available';
   // Pass ID is not stored in DB, display honest 'Not available' per production rules
   const passNumber = 'Not available';
@@ -86,24 +150,42 @@ export default function ResidentProfileClient({ profile }: ResidentProfileClient
             {/* Header: Logo & Chip */}
             <div className="flex items-center justify-between border-b border-neutral-700/60 pb-4 mb-5">
               <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-primary-600 flex items-center justify-center text-white">
-                  <Building2 size={16} />
+                <div
+                  className="relative overflow-hidden rounded-[4px]"
+                  style={{ width: '124px', height: '32px' }}
+                >
+                  <Image
+                    src="/Logo.png"
+                    alt="AavaasIQ"
+                    fill
+                    sizes="124px"
+                    className="object-cover"
+                    style={{ objectPosition: 'center 44%' }}
+                  />
                 </div>
-                <div>
-                  <p className="font-extrabold text-sm tracking-tight text-white leading-tight">AavaasIQ</p>
-                  <p className="text-[10px] text-neutral-400">{societyName}</p>
-                </div>
+                {societyName && (
+                  <span className="text-[11px] text-neutral-400 border-l border-neutral-700 pl-2 max-w-[130px] truncate">
+                    {societyName}
+                  </span>
+                )}
               </div>
-              <span
-                className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border ${
-                  isVerified
-                    ? 'text-emerald-400 bg-emerald-950/80 border-emerald-800/60'
-                    : 'text-amber-400 bg-amber-950/80 border-amber-800/60'
-                }`}
-              >
-                <ShieldCheck size={12} />
-                {isVerified ? 'Verified' : 'Pending'}
-              </span>
+              {/* Verified / Pending chip on the ID card */}
+              {isVerified ? (
+                <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border text-blue-400 bg-blue-950/80 border-blue-800/60">
+                  <ShieldCheck size={12} />
+                  Verified
+                </span>
+              ) : isPending ? (
+                <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border text-amber-400 bg-amber-950/80 border-amber-800/60">
+                  <ShieldCheck size={12} />
+                  Pending
+                </span>
+              ) : (
+                <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full border text-neutral-500 bg-neutral-900/80 border-neutral-700/60">
+                  <ShieldCheck size={12} />
+                  Unverified
+                </span>
+              )}
             </div>
 
             {/* Resident Avatar & Info */}
@@ -112,11 +194,18 @@ export default function ResidentProfileClient({ profile }: ResidentProfileClient
                 {getInitials(fullName)}
               </div>
               <div>
-                <h3 className="text-xl font-bold text-white leading-tight">{fullName}</h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xl font-bold text-white leading-tight">{fullName}</h3>
+                  {/* LinkedIn-style verified badge next to resident name */}
+                  {isVerified && <VerifiedBadge size="sm" />}
+                </div>
                 <p className="text-primary-300 text-sm font-semibold mt-0.5">{flatDisplay}</p>
-                <p className="text-neutral-400 text-xs">
-                  {profile?.role === 'resident' ? 'Resident Member' : (profile?.role || 'Member')}
-                </p>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <p className="text-neutral-400 text-xs">
+                    {profile?.role === 'resident' ? 'Resident Member' : (profile?.role || 'Member')}
+                  </p>
+                  {isPending && <PendingVerificationBadge />}
+                </div>
               </div>
             </div>
 
@@ -204,8 +293,48 @@ export default function ResidentProfileClient({ profile }: ResidentProfileClient
                   <p className="text-xs sm:text-sm font-semibold text-neutral-800 dark:text-neutral-200 truncate">Not provided</p>
                 </div>
               </div>
+
+              {/* Verification Status */}
+              <div className="flex items-center gap-3 p-3.5 rounded-xl border border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#1a2232]">
+                <ShieldCheck className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] text-neutral-400 dark:text-neutral-500 font-medium">Verification Status</p>
+                  <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                    {isVerified ? (
+                      <VerifiedBadge size="sm" showLabel />
+                    ) : isPending ? (
+                      <PendingVerificationBadge />
+                    ) : (
+                      <span className="text-xs text-neutral-500">Unverified</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Uploaded Agreement */}
+              {agreementPath && (
+                <div className="flex items-center gap-3 p-3.5 rounded-xl border border-neutral-100 dark:border-neutral-800 bg-neutral-50/50 dark:bg-[#1a2232] sm:col-span-2">
+                  <FileText className="w-4 h-4 text-primary-600 dark:text-primary-400 shrink-0" />
+                  <div className="min-w-0 flex-1 flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-[11px] text-neutral-400 dark:text-neutral-500 font-medium">Society Agreement</p>
+                      <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200">Uploaded (PDF)</p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={loadingAgreement}
+                      onClick={handleViewMyAgreement}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-[#2a3547] bg-white dark:bg-[#131924] hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-semibold text-neutral-700 dark:text-neutral-300 transition-colors cursor-pointer disabled:opacity-50"
+                    >
+                      {loadingAgreement ? 'Opening…' : 'View Agreement PDF'}
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
+
 
           {/* Society Standing & Quick Actions */}
           <div className="bg-white dark:bg-[#131924] rounded-2xl p-6 sm:p-8 border border-neutral-200 dark:border-[#222b3d] shadow-sm space-y-4 transition-colors">

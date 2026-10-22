@@ -4,10 +4,10 @@ import { useState, useEffect, useCallback } from 'react';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
-import { getMyDeliveries, confirmDeliveryCollection } from '@/app/actions/deliveries';
+import { getMyDeliveries, confirmDeliveryCollection, createResidentDelivery } from '@/app/actions/deliveries';
 import { useResidentDeliveriesRealtime } from '@/lib/realtime/useDeliveriesRealtime';
 import { Delivery } from '@/lib/types';
-import { Package, Clock, CheckCircle2, RotateCcw, Loader2 } from 'lucide-react';
+import { Package, Clock, CheckCircle2, RotateCcw, Loader2, Plus } from 'lucide-react';
 
 const statusConfig: Record<string, { label: string; variant: 'warning' | 'info' | 'success' | 'neutral'; icon: React.ReactNode }> = {
   expected:   { label: 'Awaiting Collection', variant: 'info',    icon: <Package className="w-4 h-4 text-blue-500" /> },
@@ -18,11 +18,18 @@ const statusConfig: Record<string, { label: string; variant: 'warning' | 'info' 
   returned:   { label: 'Returned',            variant: 'neutral', icon: <RotateCcw className="w-4 h-4 text-neutral-400" /> },
 };
 
+type DeliveryFormState = { provider: string; description: string; trackingNumber: string };
+const defaultDeliveryForm: DeliveryFormState = { provider: '', description: '', trackingNumber: '' };
+
 export default function ResidentDeliveriesPage() {
   const [deliveries, setDeliveries] = useState<Delivery[]>([]);
   const [residentId, setResidentId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [collectingId, setCollectingId] = useState<string | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState<DeliveryFormState>(defaultDeliveryForm);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const { showToast } = useToast();
 
   const refresh = useCallback(async () => {
@@ -64,6 +71,35 @@ export default function ResidentDeliveriesPage() {
     },
   });
 
+  async function handleDeliverySubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSubmitting(true);
+
+    const res = await createResidentDelivery({
+      provider: form.provider,
+      description: form.description,
+      trackingNumber: form.trackingNumber,
+    });
+
+    setSubmitting(false);
+
+    if (res.error) {
+      showToast(res.error, 'error');
+      return;
+    }
+
+    if (res.delivery) {
+      setDeliveries((prev) => [res.delivery!, ...prev]);
+      setSubmitted(true);
+      showToast('Delivery registered!', 'success');
+      setTimeout(() => {
+        setSubmitted(false);
+        setShowForm(false);
+        setForm(defaultDeliveryForm);
+      }, 1500);
+    }
+  }
+
   async function markCollected(id: string, provider: string) {
     setCollectingId(id);
     const res = await confirmDeliveryCollection(id);
@@ -92,10 +128,83 @@ export default function ResidentDeliveriesPage() {
 
   return (
     <div className="space-y-6 max-w-3xl">
-      <div>
-        <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">My Deliveries</h2>
-        <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Track packages delivered to Green Valley Residency Gate.</p>
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-semibold text-neutral-900 dark:text-neutral-100">My Deliveries</h2>
+          <p className="text-sm text-neutral-500 dark:text-neutral-400 mt-0.5">Track packages delivered to Green Valley Residency Gate.</p>
+        </div>
+        <button
+          onClick={() => setShowForm(!showForm)}
+          className="inline-flex items-center gap-2 bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors"
+        >
+          <Plus className="w-4 h-4" />
+          Add Delivery
+        </button>
       </div>
+
+      {/* Add Delivery Form */}
+      {showForm && (
+        <Card padding="md">
+          <h3 className="text-sm font-semibold text-neutral-800 dark:text-neutral-200 mb-4">Register an Expected Delivery</h3>
+          {submitted ? (
+            <div className="flex items-center gap-2 text-green-600 dark:text-green-400 py-4">
+              <CheckCircle2 className="w-5 h-5" />
+              <span className="text-sm font-medium">Delivery registered! You&apos;ll be notified when it arrives.</span>
+            </div>
+          ) : (
+            <form onSubmit={handleDeliverySubmit} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Courier / Provider *</label>
+                <input
+                  required
+                  value={form.provider}
+                  onChange={(e) => setForm({ ...form, provider: e.target.value })}
+                  placeholder="e.g. Amazon, Flipkart, BlueDart"
+                  className="px-3 py-2 text-sm border border-neutral-200 dark:border-[#2a3547] bg-white dark:bg-[#1a2232] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600/20 focus:border-primary-600"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Package Description</label>
+                <input
+                  value={form.description}
+                  onChange={(e) => setForm({ ...form, description: e.target.value })}
+                  placeholder="e.g. Electronics, Document Envelope"
+                  className="px-3 py-2 text-sm border border-neutral-200 dark:border-[#2a3547] bg-white dark:bg-[#1a2232] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600/20 focus:border-primary-600"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 sm:col-span-2">
+                <label className="text-xs font-medium text-neutral-600 dark:text-neutral-300">Tracking Number</label>
+                <input
+                  value={form.trackingNumber}
+                  onChange={(e) => setForm({ ...form, trackingNumber: e.target.value })}
+                  placeholder="e.g. AWB123456789 (optional)"
+                  className="px-3 py-2 text-sm border border-neutral-200 dark:border-[#2a3547] bg-white dark:bg-[#1a2232] text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600/20 focus:border-primary-600"
+                />
+              </div>
+
+              <div className="sm:col-span-2 flex gap-3 pt-1">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold px-5 py-2 rounded-lg transition-colors disabled:opacity-60"
+                >
+                  {submitting ? 'Registering…' : 'Register Delivery'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowForm(false); setForm(defaultDeliveryForm); }}
+                  className="text-sm text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 font-medium px-4 py-2 rounded-lg border border-neutral-200 dark:border-[#2a3547] hover:bg-neutral-50 dark:hover:bg-[#1a2232] transition-colors"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          )}
+        </Card>
+      )}
 
       {/* Alert for packages waiting */}
       {awaitingCollection > 0 && (
@@ -176,3 +285,4 @@ export default function ResidentDeliveriesPage() {
     </div>
   );
 }
+

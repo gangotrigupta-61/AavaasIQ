@@ -7,6 +7,7 @@ export interface AdminActionResult<T = unknown> {
   success?: boolean;
   error?: string;
   data?: T;
+  societyName?: string;
 }
 
 interface ComplaintDbRow {
@@ -25,18 +26,24 @@ interface ComplaintDbRow {
   profiles: { full_name: string | null } | null;
 }
 
+interface ProfileRow {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  role?: string | null;
+}
+
 interface MembershipDbRow {
   id: string;
+  user_id?: string;
+  society_id?: string;
   flat_number: string | null;
   block: string | null;
   status: string;
   created_at: string;
-  profiles: {
-    id: string;
-    full_name: string | null;
-    phone: string | null;
-    role: string;
-  } | null;
+  agreement_path: string | null;
+  verified_at: string | null;
+  profiles: ProfileRow | null;
 }
 
 export interface AdminDashboardData {
@@ -86,19 +93,31 @@ async function getAdminSocietyContext() {
     return { ok: false as const, error: 'Admin access required.' };
   }
 
-  const { data: membership } = await supabase
+  const { data: activeMem } = await supabase
     .from('society_memberships')
     .select('society_id, societies(name)')
     .eq('user_id', user.id)
     .eq('status', 'active')
     .maybeSingle();
 
+  let membership = activeMem;
+  if (!membership?.society_id) {
+    const { data: anyMem } = await supabase
+      .from('society_memberships')
+      .select('society_id, societies(name)')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    membership = anyMem;
+  }
+
   if (!membership?.society_id) {
     return { ok: false as const, error: 'Admin society not found.' };
   }
 
-  const societiesData = membership.societies as { name?: string } | null;
-  const societyName = societiesData?.name ?? 'Society';
+  const rawSocieties = membership.societies as unknown as { name?: string } | { name?: string }[] | null;
+  const societyName = (Array.isArray(rawSocieties) ? rawSocieties[0]?.name : rawSocieties?.name) || 'Society';
 
   return {
     ok: true as const,
@@ -251,34 +270,113 @@ export async function getAdminResidents(filters?: {
   search?: string;
   block?: string;
   status?: string;
+  verification?: string;
 }): Promise<AdminActionResult<Resident[]>> {
   const ctx = await getAdminSocietyContext();
-  if (!ctx.ok) return { error: ctx.error };
+  if (!ctx.ok) return { error: ctx.error, societyName: 'Society' };
 
   const { supabase, societyId, societyName } = ctx;
 
+  let memberRows: MembershipDbRow[] | null = null;
   const { data, error } = await supabase
     .from('society_memberships')
-    .select('*, profiles(id, full_name, phone, role)')
+    .select('*, profiles:profiles!society_memberships_user_id_fkey(id, full_name, phone, role)')
     .eq('society_id', societyId)
     .order('created_at', { ascending: false });
 
   if (error) {
-    console.error('[getAdminResidents] query error:', error);
-    return { error: error.message };
+    console.warn('[getAdminResidents] primary join error, trying fallback:', error.message);
+    const fallbackRes = await supabase
+      .from('society_memberships')
+      .select('*, profiles:profiles!user_id(id, full_name, phone, role)')
+      .eq('society_id', societyId)
+      .order('created_at', { ascending: false });
+
+    if (!fallbackRes.error && fallbackRes.data) {
+      memberRows = fallbackRes.data as unknown as MembershipDbRow[];
+    } else {
+      // Two-step fallback
+      const { data: rawMembers, error: rawMemErr } = await supabase
+        .from('society_memberships')
+        .select('*')
+        .eq('society_id', societyId)
+        .order('created_at', { ascending: false });
+
+      if (rawMemErr) {
+        console.error('[getAdminResidents] memberships query error:', rawMemErr);
+        return { error: rawMemErr.message, societyName };
+      }
+
+      const userIds = Array.from(
+        new Set((rawMembers || []).map((m: { user_id?: string }) => m.user_id).filter(Boolean))
+      ) as string[];
+      const { data: profileRows } = await supabase
+        .from('profiles')
+        .select('id, full_name, phone, role')
+        .in('id', userIds);
+
+      const profileMap = new Map((profileRows || []).map((p: ProfileRow) => [p.id, p]));
+      memberRows = (rawMembers || []).map((m: { user_id?: string }) => ({
+        ...m,
+        profiles: (m.user_id ? profileMap.get(m.user_id) : null) || null,
+      })) as unknown as MembershipDbRow[];
+    }
+  } else {
+    memberRows = data as unknown as MembershipDbRow[];
   }
 
-  const residents: Resident[] = ((data as unknown as MembershipDbRow[]) || []).map((m) => ({
-    id: m.id,
-    name: m.profiles?.full_name || 'Resident',
-    flat: m.flat_number ? (m.block ? `${m.block}-${m.flat_number}` : m.flat_number) : 'N/A',
-    block: m.block || 'A',
-    mobile: m.profiles?.phone || 'N/A',
-    email: '',
-    joinedAt: m.created_at,
-    status: m.status === 'active' ? 'active' : 'inactive',
-    societyName,
-  }));
+  // Filter for residents (exclude admin and security staff)
+  const residentRows = (memberRows || []).filter((m: MembershipDbRow) => {
+    const role = m.profiles?.role;
+    return role === 'resident' || (!role && m.flat_number);
+  });
+
+  // Check which user IDs actually have uploaded agreements in storage
+  let uploadedUserIds = new Set<string>();
+  try {
+    const { data: storageList } = await supabase.storage
+      .from('resident-agreements')
+      .list('');
+    if (storageList) {
+      uploadedUserIds = new Set(storageList.map((item) => item.name));
+    }
+  } catch (err) {
+    console.warn('[getAdminResidents] storage list check note:', err);
+  }
+
+  const residents: Resident[] = residentRows.map((m: MembershipDbRow) => {
+    // Map membership status → verification status
+    // verified_at is the authoritative source of truth for admin document verification
+    const isVerified = Boolean(m.verified_at);
+    const verificationStatus: 'pending' | 'verified' | 'unverified' =
+      isVerified ? 'verified' :
+      m.status === 'inactive' ? 'unverified' :
+      'pending';
+
+    const hasStorageFolder = m.user_id && uploadedUserIds.has(m.user_id);
+    let agreementPath: string | null = null;
+    if (hasStorageFolder) {
+      agreementPath = m.agreement_path || `${m.user_id}/agreement.pdf`;
+    } else if (m.agreement_path && uploadedUserIds.size === 0) {
+      agreementPath = m.agreement_path;
+    }
+
+    return {
+      id: m.profiles?.id || m.user_id || m.id,
+      membershipId: m.id,
+      name: m.profiles?.full_name || 'Resident',
+      flat: m.flat_number ? (m.block ? `${m.block}-${m.flat_number}` : m.flat_number) : 'N/A',
+      block: m.block || 'A',
+      mobile: m.profiles?.phone || 'N/A',
+      email: '',
+      joinedAt: m.created_at,
+      status: m.status === 'active' ? 'active' : 'inactive',
+      societyName,
+      verificationStatus,
+      agreementPath,
+      verified_at: m.verified_at ?? null,
+    };
+  });
 
   // In-memory filter if needed
   let filtered = residents;
@@ -300,7 +398,11 @@ export async function getAdminResidents(filters?: {
     filtered = filtered.filter((r) => r.status === filters.status);
   }
 
-  return { data: filtered };
+  if (filters?.verification && filters.verification !== 'all') {
+    filtered = filtered.filter((r) => r.verificationStatus === filters.verification);
+  }
+
+  return { data: filtered, societyName };
 }
 
 // ─── 3. Admin Analytics Aggregations ──────────────────────────────────────────

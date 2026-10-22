@@ -9,6 +9,9 @@
 export type UserRole = 'resident' | 'admin' | 'security' | 'provider';
 export type MembershipStatus = 'active' | 'pending' | 'inactive';
 
+/** Verification status for resident agreement review. */
+export type VerificationStatus = 'pending' | 'verified';
+
 /** Row type for the `profiles` table. */
 export interface Profile {
   id: string;               // UUID — matches auth.users(id)
@@ -40,6 +43,10 @@ export interface SocietyMembership {
   flat_number: string | null;
   block: string | null;
   status: MembershipStatus;
+  // Verification fields (added via migration)
+  agreement_path: string | null;
+  verified_at: string | null;
+  verified_by: string | null;
   created_at: string;
 }
 
@@ -49,6 +56,7 @@ export interface ResidentProfileData {
   membership: SocietyMembership | null;
   society: Society | null;
 }
+
 
 // ─── Phase 2: Complaints & Maintenance Database Types ─────────────────────────
 

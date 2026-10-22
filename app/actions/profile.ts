@@ -21,6 +21,10 @@ export interface UserProfileData {
   flatDisplay: string | null;
   membershipStatus: string | null;
   memberSince: string | null;
+  /** Real verification status derived from society_memberships.status */
+  verificationStatus: 'pending' | 'verified' | null;
+  /** Storage path to resident's uploaded agreement PDF */
+  agreementPath: string | null;
   providerName?: string | null;
   providerCategory?: string | null;
   providerRating?: number | null;
@@ -79,6 +83,8 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
       block: string | null;
       status: string;
       created_at: string;
+      agreement_path: string | null;
+      verified_at?: string | null;
       societies: {
         id: string;
         name: string;
@@ -90,7 +96,7 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
 
     const { data: activeMem } = await supabase
       .from('society_memberships')
-      .select('id, society_id, flat_number, block, status, created_at, societies(id, name, address, city, state)')
+      .select('id, society_id, flat_number, block, status, created_at, agreement_path, verified_at, societies(id, name, address, city, state)')
       .eq('user_id', user.id)
       .eq('status', 'active')
       .maybeSingle();
@@ -101,7 +107,7 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
     } else {
       const { data: anyMem } = await supabase
         .from('society_memberships')
-        .select('id, society_id, flat_number, block, status, created_at, societies(id, name, address, city, state)')
+        .select('id, society_id, flat_number, block, status, created_at, agreement_path, verified_at, societies(id, name, address, city, state)')
         .eq('user_id', user.id)
         .order('created_at', { ascending: false })
         .limit(1)
@@ -178,6 +184,11 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
       flatDisplay,
       membershipStatus: membership?.status || null,
       memberSince,
+      verificationStatus:
+        membership?.verified_at ? 'verified' :
+        (membership?.status === 'active' || membership?.status === 'pending') ? 'pending' :
+        null,
+      agreementPath: membership?.agreement_path ?? null,
       providerName,
       providerCategory,
       providerRating,

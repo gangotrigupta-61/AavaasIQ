@@ -2,14 +2,21 @@
 
 export interface Resident {
   id: string;
+  /** membership row id (used for admin verification actions) */
+  membershipId?: string;
   name: string;
   flat: string;
   block: string;
   mobile: string;
   email: string;
   joinedAt: string;
-  status: "active" | "inactive";
+  status: "active" | "inactive" | "pending";
   societyName: string;
+  /** Resident agreement verification status — from society_memberships */
+  verificationStatus?: 'pending' | 'verified' | 'unverified' | null;
+  /** Supabase Storage path to the uploaded agreement PDF */
+  agreementPath?: string | null;
+  verified_at?: string | null;
 }
 
 export type ComplaintStatus = 'open' | 'in_progress' | 'resolved' | 'closed';

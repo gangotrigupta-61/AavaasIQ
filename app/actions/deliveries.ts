@@ -11,6 +11,7 @@ export interface DeliveryActionResult {
   delivery?: Delivery;
   deliveries?: Delivery[];
   residentId?: string;
+  societyId?: string;
   isDemo?: boolean;
 }
 
@@ -176,6 +177,82 @@ export async function getMyDeliveries(): Promise<DeliveryActionResult> {
   return { deliveries, residentId: ctx.user.id, isDemo: false };
 }
 
+// ─── 1b. Create Delivery (Resident) ───────────────────────────────────────────
+
+export interface CreateResidentDeliveryInput {
+  provider: string;
+  description?: string;
+  trackingNumber?: string;
+}
+
+export async function createResidentDelivery(input: CreateResidentDeliveryInput): Promise<DeliveryActionResult> {
+  const provider = input.provider?.trim();
+  if (!provider || provider.length < 2 || provider.length > 100) {
+    return { error: 'Courier / provider name must be between 2 and 100 characters.' };
+  }
+
+  const ctx = await getAuthResidentContext();
+  if (!ctx.ok) {
+    return { error: ctx.error };
+  }
+
+  const trackingNumber = input.trackingNumber?.trim() || `PKG-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+
+  const insertPayload: Record<string, unknown> = {
+    resident_id: ctx.user.id,
+    society_id: ctx.membership.society_id,
+    courier_name: provider,
+    sender_name: provider,
+    flat_number: ctx.flatDisplay,
+    tracking_number: trackingNumber,
+    description: input.description?.trim() || 'Package',
+    delivery_date: new Date().toISOString().split('T')[0],
+    status: 'expected' as DeliveryStatus,
+  };
+
+  let insertResult = await ctx.supabase
+    .from('deliveries')
+    .insert(insertPayload)
+    .select('*')
+    .single();
+
+  // If column error (e.g. sender_name / flat_number not added yet), fallback to core columns
+  if (insertResult.error && insertResult.error.message.includes('column')) {
+    const fallbackPayload = {
+      resident_id: ctx.user.id,
+      society_id: ctx.membership.society_id,
+      courier_name: provider,
+      tracking_number: trackingNumber,
+      description: input.description?.trim() || 'Package',
+      delivery_date: new Date().toISOString().split('T')[0],
+      status: 'expected' as DeliveryStatus,
+    };
+
+    insertResult = await ctx.supabase
+      .from('deliveries')
+      .insert(fallbackPayload)
+      .select('*')
+      .single();
+  }
+
+  if (insertResult.error) {
+    console.error('[createResidentDelivery] insert error:', insertResult.error);
+    return { error: insertResult.error.message || 'Unable to save delivery. Please try again.' };
+  }
+
+  revalidatePath('/resident/deliveries');
+  revalidatePath('/security/deliveries');
+
+  return {
+    success: true,
+    delivery: mapDbDeliveryToDelivery(
+      insertResult.data as DbDelivery,
+      ctx.profile.full_name || 'Resident',
+      ctx.flatDisplay,
+    ),
+  };
+}
+
 // ─── 2. Confirm Delivery Collection (Resident) ────────────────────────────────
 
 export async function confirmDeliveryCollection(deliveryId: string): Promise<DeliveryActionResult> {
@@ -242,8 +319,7 @@ export async function getSecurityDeliveries(): Promise<DeliveryActionResult> {
     .select(`
       *,
       profiles:resident_id (
-        full_name,
-        society_memberships (flat_number, block)
+        full_name
       )
     `)
     .eq('society_id', ctx.societyId)
@@ -251,27 +327,37 @@ export async function getSecurityDeliveries(): Promise<DeliveryActionResult> {
 
   if (error) {
     console.error('[getSecurityDeliveries] query error:', error);
-    return { error: error.message };
+    return { error: error.message, deliveries: [], isDemo: false };
   }
+
+  // Fetch society memberships for flat numbers to prevent PostgREST ambiguous relationship joins
+  const { data: memberships } = await ctx.supabase
+    .from('society_memberships')
+    .select('user_id, flat_number, block')
+    .eq('society_id', ctx.societyId);
+
+  const membershipMap = new Map<string, { flat_number: string | null; block: string | null }>();
+  (memberships || []).forEach((m) => {
+    if (m.user_id) membershipMap.set(m.user_id, m);
+  });
 
   interface JoinedDeliveryRow extends DbDelivery {
     flat_number?: string | null;
     sender_name?: string | null;
     profiles?: {
       full_name: string | null;
-      society_memberships?: { flat_number: string | null; block: string | null }[] | { flat_number: string | null; block: string | null };
     } | null;
   }
   const deliveries = ((data as unknown as JoinedDeliveryRow[]) || []).map((row) => {
     const prof = row.profiles;
-    const mem = Array.isArray(prof?.society_memberships) ? prof.society_memberships[0] : prof?.society_memberships;
+    const mem = row.resident_id ? membershipMap.get(row.resident_id) : undefined;
     const flatNo = row.flat_number || (mem?.flat_number
       ? (mem.block ? `${mem.block}-${mem.flat_number}` : `${mem.flat_number}`)
       : 'Flat');
     return mapDbDeliveryToDelivery(row, prof?.full_name || 'Resident', flatNo);
   });
 
-  return { deliveries, isDemo: false };
+  return { deliveries, societyId: ctx.societyId, isDemo: false };
 }
 
 // ─── 4. Create Delivery (Security / Admin) ────────────────────────────────────
@@ -346,7 +432,7 @@ export async function createDelivery(input: CreateDeliveryInput): Promise<Delive
     try {
       let membershipQuery = ctx.supabase
         .from('society_memberships')
-        .select('user_id, flat_number, block, profiles(full_name)')
+        .select('user_id, flat_number, block, profiles:profiles!society_memberships_user_id_fkey(full_name)')
         .eq('society_id', ctx.societyId)
         .eq('status', 'active');
 

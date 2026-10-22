@@ -71,3 +71,66 @@ export function useResidentDeliveriesRealtime({
     };
   }, [residentId, onInsert, onUpdate]);
 }
+
+// ─── Security: Subscribe to INSERT and UPDATE events on deliveries in society ──
+
+interface UseSecurityDeliveriesRealtimeOptions {
+  societyId: string | null | undefined;
+  onInsert: (row: DbDelivery) => void;
+  onUpdate?: (row: DbDelivery) => void;
+}
+
+/**
+ * Subscribes to INSERT and UPDATE events on public.deliveries filtered by
+ * society_id = societyId. Fires when a resident pre-registers a delivery
+ * or an update occurs.
+ */
+export function useSecurityDeliveriesRealtime({
+  societyId,
+  onInsert,
+  onUpdate,
+}: UseSecurityDeliveriesRealtimeOptions) {
+  useEffect(() => {
+    if (!societyId) return;
+
+    const supabase = createClient();
+    const channelName = `deliveries:society:${societyId}`;
+
+    const channel = supabase
+      .channel(channelName)
+      .on<DbDelivery>(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'deliveries',
+          filter: `society_id=eq.${societyId}`,
+        },
+        (payload) => {
+          onInsert(payload.new);
+        },
+      )
+      .on<DbDelivery>(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'deliveries',
+          filter: `society_id=eq.${societyId}`,
+        },
+        (payload) => {
+          onUpdate?.(payload.new);
+        },
+      )
+      .subscribe((status) => {
+        if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+          console.warn(`[SecurityDeliveriesRealtime] channel ${channelName} status:`, status);
+        }
+      });
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [societyId, onInsert, onUpdate]);
+}
+

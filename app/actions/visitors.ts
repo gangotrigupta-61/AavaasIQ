@@ -23,6 +23,18 @@ export interface CreateVisitorInput {
   time?: string;
 }
 
+export interface CreateSecurityVisitorInput {
+  name: string;
+  flatNo: string;
+  block?: string;
+  residentName?: string;
+  purpose?: string;
+  phone?: string;
+  date?: string;
+  time?: string;
+  status?: VisitorStatus;
+}
+
 type AuthResidentContext =
   | { ok: false; error: string }
   | {
@@ -242,6 +254,157 @@ export async function createVisitor(input: CreateVisitorInput): Promise<VisitorA
   };
 }
 
+// --- 2b. Create Visitor (Security / Admin) -----------------------------------
+
+export async function createSecurityVisitor(input: CreateSecurityVisitorInput): Promise<VisitorActionResult> {
+  const name = input.name?.trim();
+  if (!name || name.length < 2 || name.length > 100) {
+    return { error: 'Visitor name must be between 2 and 100 characters.' };
+  }
+
+  const flatNoInput = input.flatNo?.trim();
+  const blockInput = input.block?.trim();
+  if (!flatNoInput) {
+    return { error: 'Flat number is required.' };
+  }
+
+  const validPurposes: Visitor['purpose'][] = ['guest', 'delivery', 'service', 'cab', 'other'];
+  const purpose = (input.purpose || 'guest') as Visitor['purpose'];
+  if (!validPurposes.includes(purpose)) {
+    return { error: 'Invalid visitor purpose.' };
+  }
+
+  const phone = input.phone?.trim();
+  if (phone && !/^[0-9+\s\-()]{7,20}$/.test(phone)) {
+    return { error: 'Invalid phone number format.' };
+  }
+
+  const ctx = await getAuthStaffContext(['security', 'admin']);
+  if (!ctx.ok) {
+    return { error: ctx.error };
+  }
+
+  // Parse and normalize block and flat_number
+  let normBlock: string | null = blockInput ? blockInput.toUpperCase() : null;
+  let normFlat: string = flatNoInput;
+
+  if (flatNoInput.includes('-')) {
+    const parts = flatNoInput.split('-');
+    if (!normBlock) normBlock = parts[0].trim().toUpperCase();
+    normFlat = parts[1].trim();
+  } else if (flatNoInput.includes('/')) {
+    const parts = flatNoInput.split('/');
+    if (!normBlock) normBlock = parts[0].trim().toUpperCase();
+    normFlat = parts[1].trim();
+  } else if (!normBlock) {
+    const match = flatNoInput.match(/^([a-zA-Z]+)[ -]?([0-9a-zA-Z]+)$/);
+    if (match) {
+      normBlock = match[1].toUpperCase();
+      normFlat = match[2];
+    }
+  }
+
+  // Resident Lookup in this society
+  let targetResidentId: string | null = null;
+  let residentName = input.residentName?.trim() || 'Resident';
+  let matchedBlock: string | null = normBlock;
+  let matchedFlat: string = normFlat;
+
+  const { data: memberMatches, error: memberError } = await ctx.supabase
+    .from('society_memberships')
+    .select('user_id, flat_number, block, status')
+    .eq('society_id', ctx.societyId)
+    .eq('status', 'active');
+
+  if (memberError) {
+    console.error('[createSecurityVisitor] membership query error:', memberError);
+  }
+
+  if (memberMatches && memberMatches.length > 0) {
+    const matched = memberMatches.find((m) => {
+      const mFlat = (m.flat_number || '').trim().toLowerCase();
+      const mBlock = (m.block || '').trim().toLowerCase();
+      const combined = mBlock ? `${mBlock}-${mFlat}` : mFlat;
+
+      const qFlat = normFlat.trim().toLowerCase();
+      const qBlock = (normBlock || '').trim().toLowerCase();
+      const qInput = flatNoInput.trim().toLowerCase();
+
+      if (qBlock && mBlock === qBlock && mFlat === qFlat) return true;
+      if (mFlat === qFlat || combined === qInput || mFlat === qInput) return true;
+      return false;
+    });
+
+    if (matched) {
+      targetResidentId = matched.user_id;
+      matchedBlock = matched.block || normBlock;
+      matchedFlat = matched.flat_number || normFlat;
+
+      // Auto-fetch profile name if not explicitly provided
+      if (!input.residentName && matched.user_id) {
+        const { data: profData } = await ctx.supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', matched.user_id)
+          .maybeSingle();
+        if (profData?.full_name) {
+          residentName = profData.full_name;
+        }
+      }
+    }
+  }
+
+  if (!targetResidentId) {
+    return { error: 'No active resident found for this flat.' };
+  }
+
+  // Parse expected arrival
+  let expectedArrival: string | null = null;
+  if (input.date) {
+    const timeStr = input.time || '12:00';
+    const parsedDate = new Date(`${input.date}T${timeStr}:00`);
+    if (isNaN(parsedDate.getTime())) {
+      return { error: 'Invalid date/time provided.' };
+    }
+    expectedArrival = parsedDate.toISOString();
+  }
+
+  const displayFlat = matchedBlock ? `${matchedBlock}-${matchedFlat}` : matchedFlat;
+  const initialStatus: VisitorStatus = input.status || 'expected';
+
+  const insertPayload = {
+    resident_id: targetResidentId,
+    society_id: ctx.societyId,
+    visitor_name: name,
+    visitor_phone: phone || null,
+    purpose,
+    visit_date: input.date || new Date().toISOString().split('T')[0],
+    expected_arrival: expectedArrival,
+    pass_code: Math.floor(1000 + Math.random() * 9000).toString(),
+    status: initialStatus,
+  };
+
+  const { data, error } = await ctx.supabase
+    .from('visitors')
+    .insert(insertPayload)
+    .select('*')
+    .single();
+
+  if (error) {
+    console.error('[createSecurityVisitor] insert error:', error);
+    return { error: error.message };
+  }
+
+  revalidatePath('/resident/visitors');
+  revalidatePath('/security/visitors');
+  revalidatePath('/admin/visitors');
+
+  return {
+    success: true,
+    visitor: mapDbVisitorToVisitor(data as DbVisitor, residentName, displayFlat),
+  };
+}
+
 // --- 3. Update Visitor Status (Security / Admin) ------------------------------
 
 export async function updateVisitorStatus(
@@ -308,8 +471,7 @@ export async function getSecurityVisitors(): Promise<VisitorActionResult> {
     .select(`
       *,
       profiles:resident_id (
-        full_name,
-        society_memberships (flat_number, block)
+        full_name
       )
     `)
     .eq('society_id', ctx.societyId)
@@ -320,15 +482,25 @@ export async function getSecurityVisitors(): Promise<VisitorActionResult> {
     return { error: error.message, visitors: [], isDemo: false };
   }
 
+  // Fetch society memberships for flat numbers to prevent PostgREST ambiguous relationship joins
+  const { data: memberships } = await ctx.supabase
+    .from('society_memberships')
+    .select('user_id, flat_number, block')
+    .eq('society_id', ctx.societyId);
+
+  const membershipMap = new Map<string, { flat_number: string | null; block: string | null }>();
+  (memberships || []).forEach((m) => {
+    if (m.user_id) membershipMap.set(m.user_id, m);
+  });
+
   interface JoinedVisitorRow extends DbVisitor {
     profiles?: {
       full_name: string | null;
-      society_memberships?: { flat_number: string | null; block: string | null }[] | { flat_number: string | null; block: string | null };
     } | null;
   }
   const visitors = ((data as unknown as JoinedVisitorRow[]) || []).map((row) => {
     const prof = row.profiles;
-    const mem = Array.isArray(prof?.society_memberships) ? prof.society_memberships[0] : prof?.society_memberships;
+    const mem = row.resident_id ? membershipMap.get(row.resident_id) : undefined;
     const flatNo = mem?.flat_number
       ? (mem.block ? `${mem.block}-${mem.flat_number}` : `${mem.flat_number}`)
       : 'Flat';
@@ -351,8 +523,7 @@ export async function getAdminVisitors(): Promise<VisitorActionResult> {
     .select(`
       *,
       profiles:resident_id (
-        full_name,
-        society_memberships (flat_number, block)
+        full_name
       )
     `)
     .eq('society_id', ctx.societyId)
@@ -363,15 +534,24 @@ export async function getAdminVisitors(): Promise<VisitorActionResult> {
     return { error: error.message, visitors: [], isDemo: false };
   }
 
+  const { data: memberships } = await ctx.supabase
+    .from('society_memberships')
+    .select('user_id, flat_number, block')
+    .eq('society_id', ctx.societyId);
+
+  const membershipMap = new Map<string, { flat_number: string | null; block: string | null }>();
+  (memberships || []).forEach((m) => {
+    if (m.user_id) membershipMap.set(m.user_id, m);
+  });
+
   interface AdminJoinedVisitorRow extends DbVisitor {
     profiles?: {
       full_name: string | null;
-      society_memberships?: { flat_number: string | null; block: string | null }[] | { flat_number: string | null; block: string | null };
     } | null;
   }
   const visitors = ((data as unknown as AdminJoinedVisitorRow[]) || []).map((row) => {
     const prof = row.profiles;
-    const mem = Array.isArray(prof?.society_memberships) ? prof.society_memberships[0] : prof?.society_memberships;
+    const mem = row.resident_id ? membershipMap.get(row.resident_id) : undefined;
     const flatNo = mem?.flat_number
       ? (mem.block ? `${mem.block}-${mem.flat_number}` : `${mem.flat_number}`)
       : 'Flat';

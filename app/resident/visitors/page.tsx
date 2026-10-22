@@ -166,7 +166,6 @@ export default function ResidentVisitorsPage() {
                   className="px-3 py-2 text-sm border border-neutral-200 dark:border-[#2a3547] bg-white dark:bg-[#1a2232] text-neutral-800 dark:text-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-600/20 focus:border-primary-600"
                 >
                   <option value="guest">Guest / Family</option>
-                  <option value="delivery">Delivery</option>
                   <option value="service">Service Professional</option>
                   <option value="cab">Cab / Driver</option>
                   <option value="other">Other</option>
