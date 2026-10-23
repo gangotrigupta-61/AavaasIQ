@@ -12,6 +12,7 @@ export interface ServiceActionResult<T = unknown> {
   error?: string;
   data?: T;
   providerId?: string;
+  residentId?: string;
 }
 
 export interface CreateBookingInput {
@@ -218,6 +219,38 @@ function mapDbServiceBooking(row: BookingRowWithRelations): ServiceBooking {
   };
 }
 
+// ─── 0. Get User's Society ID (for Client-Side Realtime Subscription) ────────
+
+/**
+ * Returns the currently authenticated user's society_id, resolved from their
+ * society_memberships (resident/admin/security) or service_providers (provider).
+ * Used by client components to subscribe to realtime events.
+ */
+export async function getMyServicesSocietyId(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data: { user }, error: authErr } = await supabase.auth.getUser();
+  if (authErr || !user) return null;
+
+  // Try membership first (resident/admin/security)
+  const { data: membership } = await supabase
+    .from('society_memberships')
+    .select('society_id')
+    .eq('user_id', user.id)
+    .eq('status', 'active')
+    .maybeSingle();
+
+  if (membership?.society_id) return membership.society_id;
+
+  // Try provider record
+  const { data: provider } = await supabase
+    .from('service_providers')
+    .select('society_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+
+  return provider?.society_id ?? null;
+}
+
 // ─── 1. Get Service Providers (Resident / General) ───────────────────────────
 
 export async function getServiceProviders(category?: string): Promise<ServiceActionResult<ServiceProvider[]>> {
@@ -305,6 +338,34 @@ export async function createServiceBooking(input: CreateBookingInput): Promise<S
   return { success: true, data: mapDbServiceBooking(data) };
 }
 
+// ─── 2b. Get Resident Service Bookings (Resident) ───────────────────────────
+
+export async function getResidentServiceBookings(): Promise<ServiceActionResult<ServiceBooking[]>> {
+  const ctx = await getAuthResidentSocietyContext();
+  const supabase = ctx.ok ? ctx.supabase : await createClient();
+  const userId = ctx.ok ? ctx.user.id : (await supabase.auth.getUser()).data.user?.id;
+
+  if (!userId) {
+    return { error: 'Authentication required. Please sign in.' };
+  }
+
+  const { data, error } = await supabase
+    .from('service_bookings')
+    .select('*, service_providers(name, category, phone), profiles(full_name)')
+    .eq('resident_id', userId)
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    console.error('[getResidentServiceBookings] query error:', error);
+    return { error: error.message };
+  }
+
+  return {
+    data: (data || []).map(mapDbServiceBooking),
+    residentId: userId,
+  };
+}
+
 // ─── 3. Provider Dashboard Data (Provider) ───────────────────────────────────
 
 export async function getProviderDashboardData(): Promise<ServiceActionResult<ProviderDashboardStats>> {
@@ -352,7 +413,7 @@ export async function getProviderDashboardData(): Promise<ServiceActionResult<Pr
   const todayStr = now.toISOString().split('T')[0];
   const todayJobs = allBookings.filter((b) => {
     const schedDate = new Date(b.scheduled_at).toISOString().split('T')[0];
-    return schedDate === todayStr && ['confirmed', 'in_progress', 'completed'].includes(b.status);
+    return schedDate === todayStr && ['accepted', 'confirmed', 'in_progress', 'completed'].includes(b.status);
   });
 
   const todaySchedule = todayJobs.map((b) => {
@@ -449,8 +510,14 @@ export async function getProviderRequests(filter?: string): Promise<ServiceActio
     .eq('provider_id', providerId)
     .order('scheduled_at', { ascending: false });
 
-  if (filter && ['pending', 'accepted', 'declined'].includes(filter)) {
-    query = query.eq('status', filter);
+  if (filter && ['pending', 'accepted', 'rejected', 'declined'].includes(filter)) {
+    if (filter === 'rejected' || filter === 'declined') {
+      query = query.in('status', ['rejected', 'declined']);
+    } else if (filter === 'accepted') {
+      query = query.in('status', ['accepted', 'confirmed']);
+    } else {
+      query = query.eq('status', filter);
+    }
   }
 
   const { data, error } = await query;
@@ -459,11 +526,11 @@ export async function getProviderRequests(filter?: string): Promise<ServiceActio
   return { data: (data || []).map(mapDbServiceBooking), providerId };
 }
 
-// ─── 5. Update Service Request Status (Accept / Decline) ──────────────────────
+// ─── 5. Update Service Request Status (Accept / Reject) ──────────────────────
 
 export async function updateServiceRequestStatus(
   bookingId: string,
-  action: 'accepted' | 'declined'
+  action: 'accepted' | 'rejected' | 'declined'
 ): Promise<ServiceActionResult> {
   const ctx = await getAuthProviderContext();
   if (!ctx.ok) return { error: ctx.error };
@@ -471,12 +538,35 @@ export async function updateServiceRequestStatus(
   const providerId = ctx.provider?.id;
   if (!providerId) return { error: 'Provider account not found.' };
 
-  // If accepted, we set status to 'accepted' (or 'confirmed' for schedule)
-  const newStatus: ServiceBookingStatus = action === 'accepted' ? 'confirmed' : 'declined';
+  // Fetch current booking to ensure valid transition and avoid duplicate transitions
+  const { data: currentBooking, error: fetchErr } = await ctx.supabase
+    .from('service_bookings')
+    .select('id, status, provider_id')
+    .eq('id', bookingId)
+    .eq('provider_id', providerId)
+    .maybeSingle();
+
+  if (fetchErr || !currentBooking) {
+    return { error: 'Booking request not found.' };
+  }
+
+  const targetStatus: ServiceBookingStatus = action === 'accepted' ? 'accepted' : 'rejected';
+
+  // Prevent duplicate/conflicting transitions (Case 5)
+  if (currentBooking.status === targetStatus) {
+    return { success: true };
+  }
+
+  // Only 'pending' bookings can be accepted or rejected
+  if (currentBooking.status !== 'pending') {
+    return {
+      error: `Cannot ${action} this booking because its current status is "${currentBooking.status}".`,
+    };
+  }
 
   const { error } = await ctx.supabase
     .from('service_bookings')
-    .update({ status: newStatus })
+    .update({ status: targetStatus })
     .eq('id', bookingId)
     .eq('provider_id', providerId);
 
@@ -488,6 +578,7 @@ export async function updateServiceRequestStatus(
   revalidatePath('/provider/dashboard');
   revalidatePath('/provider/requests');
   revalidatePath('/provider/bookings');
+  revalidatePath('/resident/services');
 
   return { success: true };
 }
@@ -507,14 +598,18 @@ export async function getProviderBookings(filter?: string): Promise<ServiceActio
     .eq('provider_id', providerId)
     .order('scheduled_at', { ascending: false });
 
-  if (filter && ['confirmed', 'in_progress', 'completed', 'cancelled'].includes(filter)) {
-    query = query.eq('status', filter);
+  if (filter && ['accepted', 'confirmed', 'in_progress', 'completed', 'cancelled'].includes(filter)) {
+    if (filter === 'accepted' || filter === 'confirmed') {
+      query = query.in('status', ['accepted', 'confirmed']);
+    } else {
+      query = query.eq('status', filter);
+    }
   }
 
   const { data, error } = await query;
   if (error) return { error: error.message };
 
-  return { data: (data || []).map(mapDbServiceBooking) };
+  return { data: (data || []).map(mapDbServiceBooking), providerId };
 }
 
 // ─── 7. Update Service Booking Status (Mark Complete / In Progress) ───────────
@@ -528,6 +623,37 @@ export async function updateServiceBookingStatus(
 
   const providerId = ctx.provider?.id;
   if (!providerId) return { error: 'Provider profile required.' };
+
+  // Fetch current booking to validate status transition
+  const { data: currentBooking, error: fetchErr } = await ctx.supabase
+    .from('service_bookings')
+    .select('id, status, provider_id')
+    .eq('id', bookingId)
+    .eq('provider_id', providerId)
+    .maybeSingle();
+
+  if (fetchErr || !currentBooking) {
+    return { error: 'Booking not found.' };
+  }
+
+  // Idempotent completion (Case 5)
+  if (currentBooking.status === status) {
+    return { success: true };
+  }
+
+  // Completing a booking: only allowed from 'accepted' (or legacy 'confirmed' / 'in_progress')
+  if (status === 'completed') {
+    if (
+      currentBooking.status === 'pending' ||
+      currentBooking.status === 'rejected' ||
+      currentBooking.status === 'declined' ||
+      currentBooking.status === 'cancelled'
+    ) {
+      return {
+        error: `Cannot complete a booking that is currently "${currentBooking.status}". Only accepted bookings can be marked as completed.`,
+      };
+    }
+  }
 
   const { error } = await ctx.supabase
     .from('service_bookings')
@@ -543,6 +669,7 @@ export async function updateServiceBookingStatus(
   revalidatePath('/provider/dashboard');
   revalidatePath('/provider/bookings');
   revalidatePath('/provider/earnings');
+  revalidatePath('/resident/services');
 
   return { success: true };
 }

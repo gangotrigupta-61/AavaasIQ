@@ -177,7 +177,7 @@ export interface ServiceBooking {
   serviceTitle?: string;
   notes?: string | null;
   scheduledAt: string;
-  status: 'pending' | 'accepted' | 'declined' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
+  status: 'pending' | 'accepted' | 'rejected' | 'declined' | 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
   amount: number;
   flat: string;
   block?: string | null;

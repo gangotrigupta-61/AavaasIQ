@@ -129,11 +129,19 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
     let providerAddress: string | null = null;
     let providerLatitude: number | null = null;
     let providerLongitude: number | null = null;
+    let providerSocietyId: string | null = null;
+    let providerSociety: {
+      id: string;
+      name: string;
+      address: string | null;
+      city: string | null;
+      state: string | null;
+    } | null = null;
 
     if (role === 'provider') {
       const { data: pro } = await supabase
         .from('service_providers')
-        .select('id, name, category, rating, experience, starting_price, available, bio, address, latitude, longitude')
+        .select('id, name, category, rating, experience, starting_price, available, bio, address, latitude, longitude, society_id, societies(id, name, address, city, state)')
         .eq('user_id', user.id)
         .maybeSingle();
 
@@ -148,6 +156,9 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
         providerAddress = pro.address ?? null;
         providerLatitude = pro.latitude != null ? Number(pro.latitude) : null;
         providerLongitude = pro.longitude != null ? Number(pro.longitude) : null;
+        providerSocietyId = pro.society_id ?? null;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        providerSociety = (pro.societies as any) ?? null;
       }
     }
 
@@ -165,7 +176,8 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
       ? new Date(memberSinceDate).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
       : null;
 
-    const society = membership?.societies;
+    const society = membership?.societies || providerSociety;
+    const resolvedSocietyId = membership?.society_id || providerSocietyId || null;
 
     return {
       id: user.id,
@@ -174,7 +186,7 @@ export async function getCurrentUserProfile(): Promise<UserProfileData | null> {
       email: user.email || null,
       avatarUrl: profile.avatar_url || null,
       role,
-      societyId: membership?.society_id || null,
+      societyId: resolvedSocietyId,
       societyName: society?.name || null,
       societyAddress: society?.address || null,
       city: society?.city || null,

@@ -9,13 +9,14 @@ import { getProviderRequests, updateServiceRequestStatus } from '@/app/actions/s
 import { useProviderBookingsRealtime } from '@/lib/realtime/useServiceBookingsRealtime';
 import { ServiceBooking } from '@/lib/types';
 
-type RequestStatus = 'pending' | 'accepted' | 'declined';
+type RequestStatus = 'pending' | 'accepted' | 'rejected';
 
-const statusConfig: Record<string, { label: string; variant: 'warning' | 'success' | 'neutral' }> = {
+const statusConfig: Record<string, { label: string; variant: 'warning' | 'success' | 'neutral' | 'error' }> = {
   pending:   { label: 'Pending',  variant: 'warning' },
   accepted:  { label: 'Accepted', variant: 'success' },
   confirmed: { label: 'Accepted', variant: 'success' },
-  declined:  { label: 'Declined', variant: 'neutral' },
+  rejected:  { label: 'Rejected', variant: 'error' },
+  declined:  { label: 'Rejected', variant: 'error' },
 };
 
 export default function ProviderRequestsPage() {
@@ -51,9 +52,12 @@ export default function ProviderRequestsPage() {
       showToast('New service request received!', 'info');
       loadRequests();
     },
+    onUpdate: () => {
+      loadRequests();
+    },
   });
 
-  async function respond(id: string, action: 'accepted' | 'declined') {
+  async function respond(id: string, action: 'accepted' | 'rejected') {
     setActionInProgress(id);
     const res = await updateServiceRequestStatus(id, action);
     setActionInProgress(null);
@@ -65,7 +69,7 @@ export default function ProviderRequestsPage() {
     showToast(
       action === 'accepted'
         ? 'Request accepted! Resident has been notified.'
-        : 'Request declined. Resident will be informed.',
+        : 'Request rejected. Resident will be informed.',
       action === 'accepted' ? 'success' : 'info'
     );
     loadRequests();
@@ -73,11 +77,12 @@ export default function ProviderRequestsPage() {
 
   const pendingCount = requests.filter((r) => r.status === 'pending').length;
   const acceptedCount = requests.filter((r) => r.status === 'accepted' || r.status === 'confirmed').length;
-  const declinedCount = requests.filter((r) => r.status === 'declined').length;
+  const rejectedCount = requests.filter((r) => r.status === 'rejected' || r.status === 'declined').length;
 
   const filtered = requests.filter((r) => {
     if (filter === 'all') return true;
     if (filter === 'accepted') return r.status === 'accepted' || r.status === 'confirmed';
+    if (filter === 'rejected') return r.status === 'rejected' || r.status === 'declined';
     return r.status === filter;
   });
 
@@ -99,16 +104,16 @@ export default function ProviderRequestsPage() {
           <p className="text-2xl font-bold text-green-700">{acceptedCount}</p>
           <p className="text-xs text-neutral-500 mt-0.5">Accepted</p>
         </div>
-        <div className="bg-neutral-100 rounded-xl p-4">
-          <p className="text-2xl font-bold text-neutral-500">{declinedCount}</p>
-          <p className="text-xs text-neutral-500 mt-0.5">Declined</p>
+        <div className="bg-neutral-100 dark:bg-[#131924] rounded-xl p-4">
+          <p className="text-2xl font-bold text-neutral-500">{rejectedCount}</p>
+          <p className="text-xs text-neutral-500 mt-0.5">Rejected</p>
         </div>
       </div>
 
       {/* Filter tabs */}
       <div className="flex gap-2 flex-wrap">
-        {(['all', 'pending', 'accepted', 'declined'] as const).map((s) => {
-          const count = s === 'all' ? requests.length : s === 'pending' ? pendingCount : s === 'accepted' ? acceptedCount : declinedCount;
+        {(['all', 'pending', 'accepted', 'rejected'] as const).map((s) => {
+          const count = s === 'all' ? requests.length : s === 'pending' ? pendingCount : s === 'accepted' ? acceptedCount : rejectedCount;
           return (
             <button
               key={s}
@@ -188,11 +193,11 @@ export default function ProviderRequestsPage() {
                           Accept
                         </button>
                         <button
-                          onClick={() => respond(req.id, 'declined')}
+                          onClick={() => respond(req.id, 'rejected')}
                           disabled={actionInProgress === req.id}
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-neutral-200 text-neutral-600 hover:bg-neutral-50 disabled:opacity-60 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
                         >
-                          <XCircle className="w-3.5 h-3.5" />Decline
+                          <XCircle className="w-3.5 h-3.5" />Reject
                         </button>
                       </div>
                     )}

@@ -84,8 +84,10 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
   const password    = formData.get('password') as string;
   const phone       = (formData.get('phone') as string)?.trim() || null;
   const societyName = (formData.get('societyName') as string)?.trim() || null;
-  const block       = (formData.get('block') as string)?.trim() || null;
-  const flatNumber  = (formData.get('flatNumber') as string)?.trim() || null;
+  const block           = (formData.get('block') as string)?.trim() || null;
+  const flatNumber      = (formData.get('flatNumber') as string)?.trim() || null;
+  const serviceCategory = (formData.get('serviceCategory') as string)?.trim() || null;
+  const yearsExperience = (formData.get('yearsExperience') as string)?.trim() || null;
 
   if (!role || !fullName || !email || !password) {
     return { error: 'Please fill in all required fields.' };
@@ -241,6 +243,34 @@ export async function signupAction(formData: FormData): Promise<AuthResult> {
       // Surface the error to the user — do not silently continue
       return {
         error: `Account created, but society setup failed: ${enrollError.message}`,
+      };
+    }
+  }
+
+  // ── 4b. Create society + provider row via controlled RPC (for provider) ─────────
+  if (societyName && role === 'provider') {
+    const { error: providerEnrollError } = await dbClient.rpc('enroll_new_provider', {
+      p_society_name:   societyName,
+      p_name:           fullName,
+      p_category:       serviceCategory || 'General Services',
+      p_phone:          phone,
+      p_experience:     yearsExperience ? `${yearsExperience} years` : '1+ years',
+      p_starting_price: 299,
+      p_bio:            `${serviceCategory || 'Home'} professional serving ${societyName}.`,
+      p_city:           'Pune',
+      p_state:          'Maharashtra',
+    });
+
+    if (providerEnrollError) {
+      console.error('[signupAction] enroll_new_provider RPC error:', {
+        code:    providerEnrollError.code,
+        message: providerEnrollError.message,
+        details: providerEnrollError.details,
+        hint:    providerEnrollError.hint,
+      });
+      // Surface the error to the user — do not silently continue
+      return {
+        error: `Account created, but provider society setup failed: ${providerEnrollError.message}`,
       };
     }
   }

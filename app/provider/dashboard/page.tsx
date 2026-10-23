@@ -43,16 +43,19 @@ export default function ProviderDashboardPage() {
       showToast('New service request received!', 'info');
       loadData();
     },
+    onUpdate: () => {
+      loadData();
+    },
   });
 
-  async function handleResponse(id: string, action: 'accepted' | 'declined') {
+  async function handleResponse(id: string, action: 'accepted' | 'rejected') {
     const res = await updateServiceRequestStatus(id, action);
     if (res.error) {
       showToast(res.error, 'error');
       return;
     }
     showToast(
-      action === 'accepted' ? 'Request accepted! Added to upcoming bookings.' : 'Request declined.',
+      action === 'accepted' ? 'Request accepted! Added to upcoming bookings.' : 'Request rejected.',
       action === 'accepted' ? 'success' : 'info'
     );
     loadData();
@@ -143,7 +146,7 @@ export default function ProviderDashboardPage() {
                         scheduledAt={req.scheduledAt}
                         amount={req.amount}
                         onAccept={() => handleResponse(req.id, 'accepted')}
-                        onDecline={() => handleResponse(req.id, 'declined')}
+                        onDecline={() => handleResponse(req.id, 'rejected')}
                       />
                     ))}
                   </div>

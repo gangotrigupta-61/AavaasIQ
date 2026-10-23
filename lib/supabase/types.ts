@@ -173,6 +173,7 @@ export interface DbEventRsvp {
 export type ServiceBookingStatus =
   | 'pending'
   | 'accepted'
+  | 'rejected'
   | 'declined'
   | 'confirmed'
   | 'in_progress'

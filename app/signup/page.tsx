@@ -425,7 +425,7 @@ export default function SignupPage() {
       if (form.role === 'security' && !form.societyName) {
         setError('Please enter society name.'); return;
       }
-      if (form.role === 'provider' && (!form.serviceCategory || !form.yearsExperience)) {
+      if (form.role === 'provider' && (!form.societyName || !form.serviceCategory || !form.yearsExperience)) {
         setError('Please fill in all fields.'); return;
       }
 
@@ -450,14 +450,16 @@ export default function SignupPage() {
 
       // Step 3 "Create Account" — call real Supabase signup
       const fd = new FormData();
-      fd.set('role',         form.role!);
-      fd.set('fullName',     form.fullName);
-      fd.set('email',        form.email);
-      fd.set('password',     form.password);
-      fd.set('phone',        `+91${form.mobile}`);
-      fd.set('societyName',  form.societyName);
-      fd.set('block',        form.block);
-      fd.set('flatNumber',   form.flatNumber);
+      fd.set('role',            form.role!);
+      fd.set('fullName',        form.fullName);
+      fd.set('email',           form.email);
+      fd.set('password',        form.password);
+      fd.set('phone',           `+91${form.mobile}`);
+      fd.set('societyName',     form.societyName);
+      fd.set('block',           form.block);
+      fd.set('flatNumber',      form.flatNumber);
+      fd.set('serviceCategory', form.serviceCategory);
+      fd.set('yearsExperience', form.yearsExperience);
 
       // Run signupAction inside startTransition, but do NOT nest a second
       // server action call inside the same transition — Next.js cannot
@@ -639,7 +641,7 @@ export default function SignupPage() {
         {/* Step 3 — Role-specific */}
         {step === 3 && (
           <div className="space-y-4">
-            {(form.role === 'resident' || form.role === 'admin' || form.role === 'security') && (
+            {(form.role === 'resident' || form.role === 'admin' || form.role === 'security' || form.role === 'provider') && (
               <Field label="Society Name" id="societyName" type="text" placeholder="e.g. Green Valley Residency" value={form.societyName} onChange={(e) => update('societyName', e.target.value)} />
             )}
             {form.role === 'resident' && (

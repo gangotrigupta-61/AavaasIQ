@@ -6,23 +6,26 @@ import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { CalendarDays, MapPin, Clock, IndianRupee, User, CheckCircle2, Loader2 } from 'lucide-react';
 import { getProviderBookings, updateServiceBookingStatus } from '@/app/actions/services';
+import { useProviderBookingsRealtime } from '@/lib/realtime/useServiceBookingsRealtime';
 import { ServiceBooking } from '@/lib/types';
 
 type BookingStatus = 'confirmed' | 'in_progress' | 'completed' | 'cancelled';
 
 const statusConfig: Record<string, { label: string; variant: 'info' | 'warning' | 'success' | 'neutral' }> = {
-  confirmed:   { label: 'Confirmed',   variant: 'info' },
-  accepted:    { label: 'Confirmed',   variant: 'info' },
+  confirmed:   { label: 'Accepted',    variant: 'info' },
+  accepted:    { label: 'Accepted',    variant: 'info' },
   in_progress: { label: 'In Progress', variant: 'warning' },
   completed:   { label: 'Completed',   variant: 'success' },
+  rejected:    { label: 'Rejected',    variant: 'neutral' },
   cancelled:   { label: 'Cancelled',   variant: 'neutral' },
-  declined:    { label: 'Cancelled',   variant: 'neutral' },
+  declined:    { label: 'Rejected',    variant: 'neutral' },
 };
 
 type FilterStatus = BookingStatus | 'all';
 
 export default function ProviderBookingsPage() {
   const [bookings, setBookings] = useState<ServiceBooking[]>([]);
+  const [providerId, setProviderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterStatus>('all');
   const [, startTransition] = useTransition();
@@ -35,6 +38,9 @@ export default function ProviderBookingsPage() {
       if (res.data) {
         setBookings(res.data);
       }
+      if (res.providerId) {
+        setProviderId(res.providerId);
+      }
       setLoading(false);
     });
   }
@@ -42,6 +48,16 @@ export default function ProviderBookingsPage() {
   useEffect(() => {
     loadBookings();
   }, []);
+
+  useProviderBookingsRealtime({
+    providerId,
+    onInsert: () => {
+      loadBookings();
+    },
+    onUpdate: () => {
+      loadBookings();
+    },
+  });
 
   async function markComplete(id: string) {
     const res = await updateServiceBookingStatus(id, 'completed');
@@ -57,13 +73,13 @@ export default function ProviderBookingsPage() {
     confirmed:   bookings.filter((b) => b.status === 'confirmed' || b.status === 'accepted').length,
     in_progress: bookings.filter((b) => b.status === 'in_progress').length,
     completed:   bookings.filter((b) => b.status === 'completed').length,
-    cancelled:   bookings.filter((b) => b.status === 'cancelled' || b.status === 'declined').length,
+    cancelled:   bookings.filter((b) => b.status === 'cancelled' || b.status === 'declined' || b.status === 'rejected').length,
   };
 
   const filtered = bookings.filter((b) => {
     if (filter === 'all') return true;
     if (filter === 'confirmed') return b.status === 'confirmed' || b.status === 'accepted';
-    if (filter === 'cancelled') return b.status === 'cancelled' || b.status === 'declined';
+    if (filter === 'cancelled') return b.status === 'cancelled' || b.status === 'declined' || b.status === 'rejected';
     return b.status === filter;
   });
 

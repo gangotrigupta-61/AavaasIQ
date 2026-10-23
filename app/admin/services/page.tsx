@@ -5,32 +5,45 @@ import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { useToast } from '@/components/ui/Toast';
 import { Star, Search, Shield, ToggleLeft, ToggleRight, Loader2, MapPin, ExternalLink } from 'lucide-react';
-import { getAdminServiceProviders, toggleProviderAvailability } from '@/app/actions/services';
+import { getAdminServiceProviders, toggleProviderAvailability, getMyServicesSocietyId } from '@/app/actions/services';
+import { useServiceProvidersRealtime } from '@/lib/realtime/useServiceProvidersRealtime';
 import { ServiceProvider } from '@/lib/types';
 import { getGoogleMapsLocationUrl } from '@/lib/maps';
 
 export default function AdminServicesPage() {
   const [providers, setProviders] = useState<ServiceProvider[]>([]);
+  const [societyId, setSocietyId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('All');
   const [, startTransition] = useTransition();
   const { showToast } = useToast();
 
-  function loadProviders() {
+  function loadProviders(showSpinner = true) {
     startTransition(async () => {
-      setLoading(true);
+      if (showSpinner) setLoading(true);
       const res = await getAdminServiceProviders();
       if (res.data) {
         setProviders(res.data);
       }
-      setLoading(false);
+      if (showSpinner) setLoading(false);
     });
   }
 
   useEffect(() => {
-    loadProviders();
+    loadProviders(true);
+    getMyServicesSocietyId().then((id) => {
+      if (id) setSocietyId(id);
+    });
   }, []);
+
+  // Realtime subscription: updates automatically when providers sign up or change status
+  useServiceProvidersRealtime({
+    societyId,
+    onChanged: () => {
+      loadProviders(false);
+    },
+  });
 
   async function handleToggle(id: string, name: string, currentStatus: boolean) {
     const nextStatus = !currentStatus;
@@ -126,7 +139,11 @@ export default function AdminServicesPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {filtered.length === 0 ? (
             <Card padding="md">
-              <p className="text-center text-sm text-neutral-400 py-8">No providers found.</p>
+              <p className="text-center text-sm text-neutral-400 dark:text-neutral-500 py-8">
+                {providers.length === 0
+                  ? 'No service providers registered for your society yet. Providers registered with your society name will appear here in real time.'
+                  : 'No providers match your search or category filter.'}
+              </p>
             </Card>
           ) : (
             filtered.map((p) => {
