@@ -1,0 +1,29 @@
+# AavaasIQ Mobile — Git Ignore
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# Native build outputs
+ios/
+android/
+
+# Dependencies
+node_modules/
+
+# Environment — contains real Supabase keys
+.env
+
+# OS
+.DS_Store
+*.pem
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript
+*.tsbuildinfo
+expo-env.d.ts
